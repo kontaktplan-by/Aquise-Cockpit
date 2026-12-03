@@ -198,6 +198,22 @@ footer.foot { color: var(--muted); font-size: 12px; padding-top: 6px; }
 .plain { margin: 0; padding-left: 20px; display: grid; gap: 9px; max-width: 62ch; }
 .quiet { border-left: 3px solid var(--accent); padding: 2px 0 2px 16px; }
 .ov .tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+/* Detailansicht */
+[data-info] { cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+#sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+#sheet[hidden] { display: none; }
+#sheet .bg { position: absolute; inset: 0; background: rgba(8, 20, 26, .55); }
+#sheet .body { position: relative; width: 100%; max-width: 560px; max-height: 88vh; overflow: auto; background: var(--surface); color: var(--ink); border-radius: 18px 18px 0 0; padding: 18px max(18px, env(safe-area-inset-left, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 700px) { #sheet { align-items: center; } #sheet .body { border-radius: 16px; } }
+#sheet h2 { font-family: var(--font-serif); font-size: 22px; font-weight: 600; margin: 0 40px 2px 0; }
+#sheet .x { position: absolute; top: 12px; right: 12px; background: var(--surface-2); border: 0; border-radius: 999px; width: 34px; height: 34px; font-size: 18px; cursor: pointer; color: var(--ink); }
+#sheet .meta { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+#sheet dl { margin: 0; display: grid; gap: 0; }
+#sheet .rw { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
+#sheet dt { color: var(--muted); font-size: 13px; }
+#sheet dd { margin: 0; overflow-wrap: anywhere; }
+#sheet .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#sheet .hint { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
 @media (max-width: 760px) {
   .two { grid-template-columns: minmax(0, 1fr); }
   .funnel .fr { grid-template-columns: 110px 1fr 32px; }
@@ -247,8 +263,10 @@ body.locked > header, body.locked > nav, body.locked > main, body.locked > .toas
 <nav class="tabs" aria-label="Bereiche"><div class="wrap" id="tabs" role="tablist"></div></nav>
 <main class="wrap" id="main"></main>
 <div class="toast" id="toast" hidden></div>
+<div id="sheet" hidden></div>
 
 <script src="daten.js"></script>
+<script src="details.js"></script>
 <script>
 const STATUS = ["Offen", "Brief verschickt", "Besucht", "Termin vereinbart", "Angebot", "Abschluss", "Kein Interesse"];
 const TABS = [["ueberblick", "Überblick"], ["betriebe", "Betriebe"], ["briefe", "Briefe"], ["nachfassen", "Nachfassen"], ["zahlen", "Zahlen"], ["route", "Route"]];
@@ -365,7 +383,8 @@ async function importNeu() {
     const ma = Number.isInteger(x.ma) && x.ma > 0 && x.ma < 100000 ? x.ma : null;
     Store.set("betriebe", "n" + hash(key), {
       custom: true, neu: true, name, ort, lk: town ? TOWNS[town][2] : "", br: String(x.br || "").slice(0, 120), ma, seg,
-      txt: "Neu gefunden" + (x.quelle ? " (Quelle: " + String(x.quelle).slice(0, 80) + ")" : ""), auf: AUF_DEFAULT[seg], status: 0
+      txt: "Neu gefunden" + (x.quelle ? " (Quelle: " + String(x.quelle).slice(0, 80) + ")" : ""), auf: AUF_DEFAULT[seg], status: 0,
+      adr: String(x.adr || "").slice(0, 160), web: String(x.web || "").slice(0, 200), tel: String(x.tel || "").slice(0, 40), gf: String(x.gf || "").slice(0, 120), info: String(x.info || "").slice(0, 300)
     });
     n++;
   }
@@ -374,7 +393,7 @@ async function importNeu() {
 
 /* ---------- Betriebe zusammenführen ---------- */
 function firms() {
-  const list = COMPANIES.map(c => Object.assign({}, c, Store.get("betriebe", c.id)));
+  const list = COMPANIES.map(c => Object.assign({}, c, (typeof DETAILS !== "undefined" && DETAILS[c.id]) || {}, Store.get("betriebe", c.id)));
   for (const [id, d] of Object.entries(Store.data.betriebe)) {
     if (d && d.custom) list.push(Object.assign({ id }, d));
   }
@@ -564,6 +583,57 @@ document.addEventListener("click", e => {
 });
 $("#tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) go(b.dataset.tab); });
 
+/* Zusatzdaten nachladen: details/d1.json bis d6.json (von der Recherche befüllt). Fehlende Dateien werden übergangen. */
+async function loadDetails() {
+  const clean = (v, n) => String(v == null ? "" : v).replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, n);
+  let added = 0;
+  for (let n = 1; n <= 6; n++) {
+    try {
+      const r = await fetch("details/d" + n + ".json?t=" + Math.floor(Date.now() / 3.6e6), { cache: "no-store" });
+      if (!r.ok) continue;
+      const o = await r.json();
+      for (const [id, x] of Object.entries(o || {})) {
+        if (!x || typeof x !== "object") continue;
+        DETAILS[id] = { adr: clean(x.adr, 160), web: /^https:\/\//i.test(x.web || "") ? clean(x.web, 200) : "", tel: clean(x.tel, 40), gf: clean(x.gf, 120), info: clean(x.info, 300), ds: clean(x.ds, 10) };
+        added++;
+      }
+    } catch (e) { /* offline oder noch keine Datei */ }
+  }
+  if (added) render();
+}
+/* ---------- Detailansicht ---------- */
+const mapsUrl = q => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+function openSheet(id) {
+  const f = firms().find(x => x.id === id); if (!f) return;
+  const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+  const web = safeUrl(f.web), tel = String(f.tel || "").replace(/[^\d+ ()\/-]/g, "").trim();
+  const q = f.adr ? f.name.split(" (")[0] + ", " + f.adr : f.name.split(" (")[0] + ", " + String(f.ort).split("(")[0].trim();
+  const row = (k, v) => v ? `<div class="rw"><dt>${k}</dt><dd>${v}</dd></div>` : "";
+  const has = f.adr || web || tel || f.gf || f.info;
+  $("#sheet").innerHTML = `<div class="bg" data-close></div><div class="body" role="dialog" aria-modal="true" aria-label="Betriebsdetails">
+    <button class="x" data-close aria-label="Schließen">×</button>
+    <h2>${esc(f.name.split(" (")[0])}</h2>
+    <p class="meta">${esc([f.seg || "Gewerbe", f.br, f.ma ? f.ma + " Mitarbeiter" : ""].filter(Boolean).join(" · "))}</p>
+    <dl>
+      ${row("Adresse", f.adr ? esc(f.adr) + `<div class="acts"><a class="btn small" href="${mapsUrl(q)}" target="_blank" rel="noopener">In Google Maps öffnen</a></div>` : `${esc(f.ort)}<div class="acts"><a class="btn ghost small" href="${mapsUrl(q)}" target="_blank" rel="noopener">Ort in Google Maps suchen</a></div>`)}
+      ${row("Website", web ? `<a href="${esc(web)}" target="_blank" rel="noopener">${esc(web.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, ""))}</a>` : "")}
+      ${row("Telefon", tel ? `<a href="tel:${esc(tel.replace(/[^\d+]/g, ""))}">${esc(tel)}</a><div class="hint" style="margin:4px 0 0">Erstkontakt per Brief oder Besuch. Anrufe nur mit vorheriger Einwilligung.</div>` : "")}
+      ${row("Ansprechpartner", f.kontakt ? esc(f.kontakt) : (f.gf ? esc(f.gf) + `<div class="acts"><button class="btn ghost small" data-take="${esc(f.id)}">Als Ansprechpartner übernehmen</button></div>` : ""))}
+      ${row("Info", f.info ? esc(f.info) : "")}
+      ${row("Status", esc(STATUS[st(f)]))}
+    </dl>
+    ${has ? `<p class="hint">Angaben aus öffentlichen Quellen (meist Impressum)${f.ds ? ", Stand " + esc(f.ds) : ""}. Bitte vor dem Besuch kurz prüfen.</p>` : `<p class="hint">Für diesen Betrieb liegen noch keine Zusatzdaten vor.</p>`}
+  </div>`;
+  $("#sheet").hidden = false;
+}
+document.addEventListener("click", e => {
+  const i = e.target.closest("[data-info]"); if (i) { openSheet(i.dataset.info); return; }
+  if (e.target.closest("[data-close]")) { $("#sheet").hidden = true; return; }
+  const t = e.target.closest("[data-take]");
+  if (t) { const f = firms().find(x => x.id === t.dataset.take); if (f && f.gf) { Store.set("betriebe", f.id, { kontakt: f.gf.replace(/\s*\(.*\)\s*$/, "") }); openSheet(f.id); toast("Als Ansprechpartner übernommen."); } }
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#sheet").hidden = true; });
+
 /* ---------- Reiter 0: Überblick ---------- */
 function viewUeberblick() {
   const all = firms();
@@ -591,7 +661,7 @@ function viewUeberblick() {
   <section>
     <h3 class="s">Heute dran</h3>
     <p class="hint">Die nächsten Besuche und Nachfass-Termine, nach Dringlichkeit sortiert.</p>
-    <div class="today">${due.length ? due.map(d => `<div class="it"><div><b>${esc(d.f.name.split(" (")[0])}</b><small>${esc(d.f.ort)} · ${d.kind === "brief" ? "Brief vor " + (d.late + 5) + " Tagen verschickt, jetzt nachfassen" : "Folgetermin " + (d.late > 0 ? d.late + " Tage überfällig" : "heute")}</small></div><button class="btn ghost small" data-go="nachfassen">Öffnen</button></div>`).join("") : `<div class="it"><small>Heute ist nichts fällig. Sobald du Briefe als verschickt markierst oder einen nächsten Schritt einträgst, erscheinen sie hier.</small></div>`}</div>
+    <div class="today">${due.length ? due.map(d => `<div class="it"><div><b data-info="${esc(d.f.id)}">${esc(d.f.name.split(" (")[0])}</b><small>${esc(d.f.ort)} · ${d.kind === "brief" ? "Brief vor " + (d.late + 5) + " Tagen verschickt, jetzt nachfassen" : "Folgetermin " + (d.late > 0 ? d.late + " Tage überfällig" : "heute")}</small></div><button class="btn ghost small" data-go="nachfassen">Öffnen</button></div>`).join("") : `<div class="it"><small>Heute ist nichts fällig. Sobald du Briefe als verschickt markierst oder einen nächsten Schritt einträgst, erscheinen sie hier.</small></div>`}</div>
   </section>
   <section>
     <h3 class="s">So läuft es</h3>
@@ -651,7 +721,7 @@ function viewBetriebe() {
     </div></section>
   <div class="scroll"><table class="data"><thead><tr><th>Unternehmen</th><th>Ort</th><th>Größe</th><th>Status</th><th>Ansprechpartner</th><th>Nächster Schritt</th><th>Notiz</th></tr></thead><tbody>
   ${rows.length ? rows.map(f => `<tr data-id="${esc(f.id)}">
-    <td class="name"><b>${esc(f.name)}</b>${f.neu && st(f) === 0 ? ' <span class="tag soon">Neu</span>' : ""}<small>${esc(f.seg && f.seg !== "Gewerbe" ? f.seg + " · " : "")}${esc(f.br || "")}${f.txt ? " · " + esc(f.txt) : ""}</small></td>
+    <td class="name"><b data-info="${esc(f.id)}">${esc(f.name)}</b>${f.neu && st(f) === 0 ? ' <span class="tag soon">Neu</span>' : ""}<small>${esc(f.seg && f.seg !== "Gewerbe" ? f.seg + " · " : "")}${esc(f.br || "")}${f.txt ? " · " + esc(f.txt) : ""}</small></td>
     <td>${esc(f.ort)}<small style="display:block;color:var(--muted);font-size:12px">${esc(f.lk || "")}</small></td>
     <td><span class="pill ${sizeClass(f.ma) === "k. A." ? "ka" : sizeClass(f.ma)}">${sizeClass(f.ma)}</span></td>
     <td><select data-k="status" data-s="${st(f)}" aria-label="Status">${STATUS.map((s, i) => `<option value="${i}"${st(f) === i ? " selected" : ""}>${s}</option>`).join("")}</select></td>
@@ -825,7 +895,7 @@ function viewNachfassen() {
   const all = firms(), t = today();
   const due = dueItems(all);
   const soon = all.filter(x => x.next && x.next > t && x.next <= addDays(t, 7) && st(x) < 5).sort((a, b) => a.next.localeCompare(b.next));
-  const item = (x, tag) => `<div class="due" data-id="${esc(x.f ? x.f.id : x.id)}"><div><h3>${esc((x.f || x).name.split(" (")[0])} ${tag}</h3>
+  const item = (x, tag) => `<div class="due" data-id="${esc(x.f ? x.f.id : x.id)}"><div><h3 data-info="${esc(x.f ? x.f.id : x.id)}">${esc((x.f || x).name.split(" (")[0])} ${tag}</h3>
       <p>${esc((x.f || x).ort)} · ${STATUS[st(x.f || x)]}${(x.f || x).kontakt ? " · " + esc((x.f || x).kontakt) : ""}${(x.f || x).notiz ? " · " + esc((x.f || x).notiz) : ""}</p></div>
       <div class="acts"><button class="btn small" data-act="done">Erledigt</button><button class="btn ghost small" data-act="d3">+3 Tage</button><button class="btn ghost small" data-act="d7">+1 Woche</button><button class="btn ghost small" data-act="nein">Kein Interesse</button></div></div>`;
   return `
@@ -985,7 +1055,7 @@ function routeOut(sel) {
   // Vergleich: Reihenfolge der Auswahl ohne Sortierung
   const naive = (() => { let t = 0, cur = startC; items.forEach(x => { t += km(cur, x.c); cur = x.c; }); if (round) t += km(cur, startC); return t; })();
   const saved = naive - plan.total;
-  const label = x => x.f.name.split(" (")[0] + ", " + String(x.f.ort).split("(")[0].trim();
+  const label = x => x.f.adr ? x.f.name.split(" (")[0] + ", " + x.f.adr : x.f.name.split(" (")[0] + ", " + String(x.f.ort).split("(")[0].trim();
   const stopsAll = seq.map(label); if (round) stopsAll.push(startAdr);
   const chunks = []; for (let i = 0; i < stopsAll.length; i += 8) chunks.push(stopsAll.slice(i, i + 8));
   let origin = useGeo ? null : startAdr;
@@ -1094,7 +1164,7 @@ const Lock = (function () {
   const h = (location.hash || "").replace("#", "");
   if (TABS.some(t => t[0] === h)) UI.tab = h;
   render();
-  Store.init().then(importNeu);
+  Store.init().then(importNeu).then(loadDetails);
   window.addEventListener("hashchange", () => { const x = (location.hash || "").replace("#", ""); if (TABS.some(t => t[0] === x) && x !== UI.tab) { UI.tab = x; render(); } });
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("sw.js").catch(() => { /* ohne Offline-Speicher weiter */ });
