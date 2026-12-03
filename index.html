@@ -68,6 +68,8 @@ header.top .wrap { padding-block: 16px 14px; display: grid; gap: 10px; }
 .demo { background: #F2C14E; color: #3B2900; font-size: 13px; font-weight: 600; }
 .demo .wrap { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding-block: 7px; }
 .demo button { margin-left: auto; background: #3B2900; color: #F2C14E; border: 0; border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: 12.5px; cursor: pointer; }
+body.setup > nav, body.setup .pulse { display: none; }
+body.setup { padding-bottom: 0; }
 .demo[hidden] { display: none; }
 .demo .wrap { flex-wrap: nowrap; }
 .demo span { flex: 1 1 auto; }
@@ -376,7 +378,37 @@ function firms() {
   for (const [id, d] of Object.entries(Store.data.betriebe)) {
     if (d && d.custom) list.push(Object.assign({ id }, d));
   }
-  return UI.sample ? sampleView(list) : list;
+  if (UI.sample) return sampleView(list);
+  const g = gebiet().lks;
+  return g.length ? list.filter(f => !f.lk || g.includes(f.lk)) : list;
+}
+/* Gebiet: Jeder Nutzer wählt beim ersten Start die Landkreise, die er bearbeitet. */
+const gebiet = () => { const g = Store.get("einst", "gebiet"); return { done: !!g.done, lks: Array.isArray(g.lks) ? g.lks : [] }; };
+const activeLks = () => (UI.sample || !gebiet().lks.length) ? LKS : LKS.filter(l => gebiet().lks.includes(l));
+const gebietText = () => { const a = activeLks(); return a.length === LKS.length ? "Ingolstadt und Umgebung" : joinDe(a); };
+function needGebiet() { return !UI.sample && (!gebiet().done || UI.gebietEdit); }
+function viewGebiet() {
+  const raw = COMPANIES.map(c => c).concat(Object.values(Store.data.betriebe).filter(d => d && d.custom));
+  const cur = gebiet().lks.length ? gebiet().lks : [];
+  return `<section class="card" style="max-width:560px;margin:0 auto">
+    <h2>${gebiet().done ? "Gebiet ändern" : "Welches Gebiet bearbeitest du?"}</h2>
+    <p class="sub">Wähle einen oder mehrere Landkreise. Danach siehst du nur noch Betriebe aus diesen Gebieten. Sprich dein Gebiet mit den Kollegen ab, damit nicht zwei dieselben Betriebe ansprechen. Du kannst es später jederzeit ändern.</p>
+    <div class="groups" style="grid-template-columns:1fr;gap:4px">${LKS.map(l => `<label style="display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:15px"><input type="checkbox" data-lk="${esc(l)}"${cur.includes(l) ? " checked" : ""}> <span style="flex:1">${esc(l)}</span><small style="color:var(--muted)">${raw.filter(c => c.lk === l).length} Betriebe</small></label>`).join("")}</div>
+    <p class="row" style="margin:14px 0 0"><button class="btn" id="gsave">Gebiet speichern</button>${gebiet().done ? `<button class="btn ghost" id="gcancel">Abbrechen</button>` : ""}</p>
+  </section>`;
+}
+function afterGebiet() {
+  const m = $("#main"); m.onchange = null; m.oninput = null;
+  m.onclick = e => {
+    if (e.target.id === "gcancel") { UI.gebietEdit = false; render(); return; }
+    if (e.target.id !== "gsave") return;
+    const lks = Array.from(m.querySelectorAll("input[data-lk]:checked")).map(i => i.dataset.lk);
+    if (!lks.length) { toast("Wähle mindestens einen Landkreis."); return; }
+    UI.gebietEdit = false;
+    Store.set("einst", "gebiet", { lks, done: true });
+    Store.flush("einst", "gebiet");
+    render(); window.scrollTo({ top: 0 });
+  };
 }
 /* Beispieldaten für die Vorführung: nur in der Anzeige, nichts davon wird gespeichert. */
 function sampleView(list) {
@@ -479,7 +511,7 @@ function fillLetter(text, f) {
 }
 
 /* ---------- Zustand und Rahmen ---------- */
-const UI = { sample: false, tab: "ueberblick", seg: "", lk: "", size: "", status: "", q: "", letter: null, letterQ: "", routeSel: {}, week: mondayOf(today()), dirty: false };
+const UI = { gebietEdit: false, sample: false, tab: "ueberblick", seg: "", lk: "", size: "", status: "", q: "", letter: null, letterQ: "", routeSel: {}, week: mondayOf(today()), dirty: false };
 
 function renderChrome() {
   const f = firms();
@@ -506,7 +538,10 @@ function go(tab) {
 }
 function render() {
   UI.dirty = false;
+  const setup = needGebiet();
+  document.body.classList.toggle("setup", setup);
   renderChrome();
+  if (setup) { $("#main").innerHTML = viewGebiet(); afterGebiet(); return; }
   const fn = { ueberblick: viewUeberblick, betriebe: viewBetriebe, briefe: viewBriefe, nachfassen: viewNachfassen, zahlen: viewZahlen, route: viewRoute }[UI.tab] || viewUeberblick;
   $("#main").innerHTML = fn() + `<footer class="foot">Alle Einträge liegen nur auf diesem Gerät. Eine Sicherungsdatei erstellst du unter „Betriebe“, im Bereich Datensicherung.</footer>`;
   const after = { ueberblick: afterUeberblick, betriebe: afterBetriebe, briefe: afterBriefe, nachfassen: afterNachfassen, zahlen: afterZahlen, route: afterRoute }[UI.tab];
@@ -535,7 +570,7 @@ function viewUeberblick() {
   const counts = STATUS.map((_, i) => all.filter(f => st(f) === i).length);
   const segCount = SEGS.map(sg => all.filter(f => (f.seg || "Gewerbe") === sg).length);
   const mxSeg = Math.max(1, ...segCount);
-  const lkCount = LKS.map(l => all.filter(f => f.lk === l).length);
+  const lks = activeLks(), lkCount = lks.map(l => all.filter(f => f.lk === l).length);
   const due = dueItems(all).slice(0, 4);
   const active = all.length - counts[0] - counts[6];
   const stepsTxt = [
@@ -548,7 +583,7 @@ function viewUeberblick() {
   return `
   <div class="ov">
   <section>
-    <h2 class="t">${all.length} Betriebe im Umkreis von 30&nbsp;km um Ingolstadt, jeder mit einem Plan</h2>
+    <h2 class="t">${all.length} Betriebe in ${esc(gebietText())}, jeder mit einem Plan</h2>
     <p class="lead">${active ? `${active} davon sind schon in Bearbeitung.` : "Noch ist kein Betrieb in Bearbeitung."} Das Cockpit zeigt, wo jeder Betrieb steht und was als Nächstes passiert, vom ersten Brief bis zum Abschluss.</p>
     <div class="pipe" role="img" aria-label="Verteilung der Betriebe auf die Schritte der Akquise">${counts.map((c, i) => c ? `<i style="flex:${c};background:var(--p${i})" title="${STATUS[i]}: ${c}"></i>` : "").join("")}</div>
     <div class="legend">${STATUS.map((s, i) => `<span><em style="background:var(--p${i})"></em>${s}<b>${counts[i]}</b></span>`).join("")}</div>
@@ -567,7 +602,7 @@ function viewUeberblick() {
     <h3 class="s">Wen wir ansprechen</h3>
     <p class="hint">Keine Großbetriebe über 250 Mitarbeiter, keine Autohäuser und keine Automobilzulieferer.</p>
     <div class="segs">${SEGS.map((sg, i) => `<div class="sg"><span>${sg}</span><div class="bar"><i style="width:${segCount[i] / mxSeg * 100}%"></i></div><b>${segCount[i]}</b></div>`).join("")}</div>
-    <p class="hint" style="margin:12px 0 0">${LKS.map((l, i) => `${l}: ${lkCount[i]}`).join(" · ")}</p>
+    <p class="hint" style="margin:12px 0 0">${lks.map((l, i) => `${l}: ${lkCount[i]}`).join(" · ")}</p>
   </section>
   <section class="quiet">
     <h3 class="s">Datenschutz und Spielregeln</h3>
@@ -588,11 +623,12 @@ function viewUeberblick() {
     </ul>
   </section>
   <section class="tools">
+    ${UI.sample ? "" : `<button class="btn ghost" id="gedit">Mein Gebiet ändern</button>`}
     ${UI.sample ? `<button class="btn ghost" data-sample="off">Vorführmodus beenden</button>` : `<button class="btn" data-go="betriebe">Betriebsliste öffnen</button><button class="btn ghost" data-sample="on">Mit Beispieldaten vorführen</button>`}
   </section>
   </div>`;
 }
-function afterUeberblick() { const m = $("#main"); m.onclick = null; m.onchange = null; m.oninput = null; }
+function afterUeberblick() { const m = $("#main"); m.onchange = null; m.oninput = null; m.onclick = e => { if (e.target.id === "gedit") { UI.gebietEdit = true; render(); window.scrollTo({ top: 0 }); } }; }
 
 /* ---------- Reiter 1: Betriebe ---------- */
 function viewBetriebe() {
@@ -609,7 +645,7 @@ function viewBetriebe() {
   <section class="card"><div class="row" style="align-items:center">
       <label class="f" style="flex:1 1 220px">Suche<input id="q" type="search" value="${esc(UI.q)}" placeholder="Name, Ort oder Branche"></label>
       <div class="chips" aria-label="Segment">${chips("seg", SEGS)}</div>
-      <div class="chips" aria-label="Landkreis">${chips("lk", LKS)}</div>
+      <div class="chips" aria-label="Landkreis">${chips("lk", activeLks())}</div>
       <div class="chips" aria-label="Größe">${chips("size", ["Klein", "Mittel", "k. A."])}</div>
       <label class="f">Status<select id="fstatus"><option value="">Alle</option>${STATUS.map((s, i) => `<option value="${i}"${UI.status !== "" && +UI.status === i ? " selected" : ""}>${s}</option>`).join("")}</select></label>
     </div></section>
