@@ -267,6 +267,38 @@ const Store = {
   }
 };
 
+/* ---------- Automatische Übernahme neuer Betriebe (neu.json) ---------- */
+function norm(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9äöüß]+/g, " ").trim(); }
+function hash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+async function importNeu() {
+  let list;
+  try {
+    const r = await fetch("neu.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    list = await r.json();
+  } catch (e) { return; }
+  if (!Array.isArray(list)) return;
+  const known = new Set(COMPANIES.map(c => norm(c.name + " " + c.ort)));
+  for (const d of Object.values(Store.data.betriebe)) if (d && d.name) known.add(norm(d.name + " " + d.ort));
+  let n = 0;
+  for (const x of list.slice(0, 300)) {
+    if (!x || typeof x.name !== "string" || !x.name.trim()) continue;
+    const name = x.name.trim().slice(0, 120), ort = String(x.ort || "").trim().slice(0, 80);
+    const key = norm(name + " " + ort);
+    if (known.has(key)) continue;
+    known.add(key);
+    const seg = SEGS.includes(x.seg) ? x.seg : "Gewerbe";
+    const town = townOf(ort);
+    const ma = Number.isInteger(x.ma) && x.ma > 0 && x.ma < 100000 ? x.ma : null;
+    Store.set("betriebe", "n" + hash(key), {
+      custom: true, neu: true, name, ort, lk: town ? TOWNS[town][2] : "", br: String(x.br || "").slice(0, 120), ma, seg,
+      txt: "Neu gefunden" + (x.quelle ? " (Quelle: " + String(x.quelle).slice(0, 80) + ")" : ""), auf: AUF_DEFAULT[seg], status: 0
+    });
+    n++;
+  }
+  if (n) { toast(n + " neue Betriebe aus der Recherche übernommen."); render(); }
+}
+
 /* ---------- Betriebe zusammenführen ---------- */
 function firms() {
   const list = COMPANIES.map(c => Object.assign({}, c, Store.get("betriebe", c.id)));
@@ -420,7 +452,7 @@ function viewBetriebe() {
     </div></section>
   <div class="scroll"><table class="data"><thead><tr><th>Unternehmen</th><th>Ort</th><th>Größe</th><th>Status</th><th>Ansprechpartner</th><th>Nächster Schritt</th><th>Notiz</th></tr></thead><tbody>
   ${rows.length ? rows.map(f => `<tr data-id="${esc(f.id)}">
-    <td class="name"><b>${esc(f.name)}</b><small>${esc(f.seg && f.seg !== "Gewerbe" ? f.seg + " · " : "")}${esc(f.br || "")}${f.txt ? " · " + esc(f.txt) : ""}</small></td>
+    <td class="name"><b>${esc(f.name)}</b>${f.neu && st(f) === 0 ? ' <span class="tag soon">Neu</span>' : ""}<small>${esc(f.seg && f.seg !== "Gewerbe" ? f.seg + " · " : "")}${esc(f.br || "")}${f.txt ? " · " + esc(f.txt) : ""}</small></td>
     <td>${esc(f.ort)}<small style="display:block;color:var(--muted);font-size:12px">${esc(f.lk || "")}</small></td>
     <td><span class="pill ${sizeClass(f.ma) === "k. A." ? "ka" : sizeClass(f.ma)}">${sizeClass(f.ma)}</span></td>
     <td><select data-k="status" data-s="${st(f)}" aria-label="Status">${STATUS.map((s, i) => `<option value="${i}"${st(f) === i ? " selected" : ""}>${s}</option>`).join("")}</select></td>
@@ -746,7 +778,7 @@ function afterRoute() {
   const h = (location.hash || "").replace("#", "");
   if (TABS.some(t => t[0] === h)) UI.tab = h;
   render();
-  Store.init();
+  Store.init().then(importNeu);
   window.addEventListener("hashchange", () => { const x = (location.hash || "").replace("#", ""); if (TABS.some(t => t[0] === x) && x !== UI.tab) { UI.tab = x; render(); } });
   if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
     navigator.serviceWorker.register("sw.js").catch(() => { /* ohne Offline-Speicher weiter */ });
