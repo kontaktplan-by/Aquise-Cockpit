@@ -511,7 +511,7 @@ function fillLetter(text, f) {
 }
 
 /* ---------- Zustand und Rahmen ---------- */
-const UI = { gebietEdit: false, sample: false, tab: "ueberblick", seg: "", lk: "", size: "", status: "", q: "", letter: null, letterQ: "", routeSel: {}, week: mondayOf(today()), dirty: false };
+const UI = { routeMode: "adresse", routeRound: false, geo: null, gebietEdit: false, sample: false, tab: "ueberblick", seg: "", lk: "", size: "", status: "", q: "", letter: null, letterQ: "", routeSel: {}, week: mondayOf(today()), dirty: false };
 
 function renderChrome() {
   const f = firms();
@@ -927,48 +927,105 @@ function viewRoute() {
   const sel = all.filter(f => UI.routeSel[f.id]);
   return `
   <section class="card"><h2>Besuchstour planen</h2><p class="sub">Wähle die Betriebe für einen Tag. Die Seite ordnet sie in eine sinnvolle Reihenfolge ab deiner Startadresse und erzeugt Links für Google Maps. Die Entfernungen sind grobe Schätzungen, die genaue Fahrstrecke berechnet Google Maps.</p>
-    <div class="row" style="margin-bottom:12px"><button class="btn small" id="rdue">Fällige Besuche wählen</button><button class="btn ghost small" id="rbrief">Alle verschickten Briefe wählen</button><button class="btn ghost small" id="rclear">Auswahl leeren</button><span style="color:var(--muted);align-self:center">${sel.length} gewählt</span></div>
+    <div class="row" style="margin-bottom:14px">
+      <label class="f" style="flex:1 1 230px">Startadresse<input data-p="start" value="${esc((profil().start || ""))}" placeholder="z. B. Hauptstraße 5, Gaimersheim"></label>
+      <div class="chips" aria-label="Startpunkt"><button class="chip" id="rm-adr" aria-pressed="${UI.routeMode !== "standort"}">Startadresse</button><button class="chip" id="rm-geo" aria-pressed="${UI.routeMode === "standort"}">Mein Standort</button></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="rround"${UI.routeRound ? " checked" : ""}${UI.routeMode === "standort" ? " disabled" : ""}> Zurück zum Start</label></div>
+    <div class="row" style="margin-bottom:12px"><button class="btn small" id="rdue">Fällige Besuche wählen</button><button class="btn ghost small" id="rbrief">Alle verschickten Briefe wählen</button><button class="btn ghost small" id="rclear">Auswahl leeren</button><span id="rcount" style="color:var(--muted);align-self:center">${sel.length} gewählt</span></div>
     <div class="groups">${order.map(k => `<div class="group"><h3>${esc(k)}</h3>${groups[k].map(f => `<label><input type="checkbox" data-r="${esc(f.id)}"${UI.routeSel[f.id] ? " checked" : ""}><span>${esc(f.name.split(" (")[0])}</span></label>`).join("")}</div>`).join("")}</div></section>
   <section class="card" id="routeout">${routeOut(sel)}</section>`;
 }
+/* Tourenplanung: Nächster-Nachbar als Start, danach 2-opt-Verbesserung (kreuzende Wege werden entfernt). */
+function planRoute(startC, pts, round) {
+  const nodes = [startC].concat(pts), n = nodes.length;
+  const d = (i, j) => km(nodes[i], nodes[j]);
+  const order = [0], used = new Set([0]);
+  while (order.length < n) {
+    let bi = -1, bd = Infinity, cur = order[order.length - 1];
+    for (let i = 1; i < n; i++) if (!used.has(i)) { const x = d(cur, i); if (x < bd) { bd = x; bi = i; } }
+    order.push(bi); used.add(bi);
+  }
+  // Bis 12 Stopps wird die kürzeste Reihenfolge exakt berechnet (Held-Karp), darüber Näherung per 2-opt.
+  const m = n - 1;
+  if (m >= 1 && m <= 12) {
+    const F = 1 << m, INF = 1e18, dp = new Float64Array(F * m).fill(INF), par = new Int8Array(F * m).fill(-1);
+    for (let j = 0; j < m; j++) dp[(1 << j) * m + j] = d(0, j + 1);
+    for (let mask = 1; mask < F; mask++) for (let j = 0; j < m; j++) {
+      if (!(mask & (1 << j))) continue; const cur = dp[mask * m + j]; if (cur >= INF) continue;
+      for (let k = 0; k < m; k++) { if (mask & (1 << k)) continue; const nm = mask | (1 << k), v = cur + d(j + 1, k + 1); if (v < dp[nm * m + k]) { dp[nm * m + k] = v; par[nm * m + k] = j; } }
+    }
+    let bj = 0, bv = INF; for (let j = 0; j < m; j++) { const v = dp[(F - 1) * m + j] + (round ? d(j + 1, 0) : 0); if (v < bv) { bv = v; bj = j; } }
+    const seq = []; let mask = F - 1, j = bj; while (j >= 0) { seq.push(j + 1); const pj = par[mask * m + j]; mask &= ~(1 << j); j = pj; }
+    order.length = 0; order.push(0, ...seq.reverse());
+  }
+  const len = o => { let t = 0; for (let i = 0; i < o.length - 1; i++) t += d(o[i], o[i + 1]); if (round && o.length > 1) t += d(o[o.length - 1], o[0]); return t; };
+  let improved = m > 12, guard = 0;
+  while (improved && guard++ < 60) {
+    improved = false;
+    for (let i = 1; i < n - 1; i++) for (let j = i + 1; j < n; j++) {
+      const nx = j < n - 1 ? order[j + 1] : (round ? order[0] : -1);
+      const before = d(order[i - 1], order[i]) + (nx >= 0 ? d(order[j], nx) : 0);
+      const after = d(order[i - 1], order[j]) + (nx >= 0 ? d(order[i], nx) : 0);
+      if (after < before - 1e-9) { const seg = order.slice(i, j + 1).reverse(); order.splice(i, seg.length, ...seg); improved = true; }
+    }
+  }
+  const legs = []; for (let i = 1; i < n; i++) legs.push(d(order[i - 1], order[i]));
+  return { idx: order.slice(1).map(i => i - 1), legs, back: round ? d(order[n - 1], 0) : 0, total: len(order), len };
+}
 function routeOut(sel) {
   if (!sel.length) return `<h2>Reihenfolge</h2><div class="empty">Wähle oben Betriebe aus, dann erscheint hier die Tour.</div>`;
-  const p = profil(), startTxt = (p.start && p.start.trim()) || "Ingolstadt";
-  const startKey = townOf(startTxt) || "ingolstadt";
-  let cur = TOWNS[startKey].slice(0, 2);
-  const left = sel.map(f => { const k = townOf(f.ort); return { f, c: (k ? TOWNS[k] : TOWNS.ingolstadt).slice(0, 2), unknown: !k }; });
-  const seq = []; let total = 0;
-  while (left.length) {
-    let bi = 0, bd = Infinity;
-    left.forEach((x, i) => { const d = km(cur, x.c); if (d < bd) { bd = d; bi = i; } });
-    const x = left.splice(bi, 1)[0]; x.d = bd; total += bd; cur = x.c; seq.push(x);
-  }
-  const chunks = []; for (let i = 0; i < seq.length; i += 8) chunks.push(seq.slice(i, i + 8));
-  let origin = startTxt;
+  const p = profil(), startAdr = (p.start && p.start.trim()) || "Ingolstadt";
+  const useGeo = UI.routeMode === "standort" && UI.geo;
+  const round = !!UI.routeRound && !useGeo;
+  const startTxt = useGeo ? "deinem Standort" : startAdr;
+  const startC = useGeo ? UI.geo : TOWNS[townOf(startAdr) || "ingolstadt"].slice(0, 2);
+  const items = sel.map(f => { const k = townOf(f.ort); return { f, c: (k ? TOWNS[k] : TOWNS.ingolstadt).slice(0, 2), unknown: !k }; });
+  const plan = planRoute(startC, items.map(x => x.c), round);
+  const seq = plan.idx.map((i, k) => Object.assign({ d: plan.legs[k] }, items[i]));
+  // Vergleich: Reihenfolge der Auswahl ohne Sortierung
+  const naive = (() => { let t = 0, cur = startC; items.forEach(x => { t += km(cur, x.c); cur = x.c; }); if (round) t += km(cur, startC); return t; })();
+  const saved = naive - plan.total;
+  const label = x => x.f.name.split(" (")[0] + ", " + String(x.f.ort).split("(")[0].trim();
+  const stopsAll = seq.map(label); if (round) stopsAll.push(startAdr);
+  const chunks = []; for (let i = 0; i < stopsAll.length; i += 8) chunks.push(stopsAll.slice(i, i + 8));
+  let origin = useGeo ? null : startAdr;
   const links = chunks.map((ch, i) => {
-    const stops = ch.map(x => x.f.name.split(" (")[0] + ", " + String(x.f.ort).split("(")[0].trim());
-    const dest = stops[stops.length - 1], via = stops.slice(0, -1);
-    const url = "https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=" + encodeURIComponent(origin) + "&destination=" + encodeURIComponent(dest) + (via.length ? "&waypoints=" + encodeURIComponent(via.join("|")) : "");
+    const dest = ch[ch.length - 1], via = ch.slice(0, -1);
+    const url = "https://www.google.com/maps/dir/?api=1&travelmode=driving" + (origin ? "&origin=" + encodeURIComponent(origin) : "") + "&destination=" + encodeURIComponent(dest) + (via.length ? "&waypoints=" + encodeURIComponent(via.join("|")) : "");
     origin = dest;
     return `<a class="btn small" href="${url}" target="_blank" rel="noopener">Google Maps öffnen${chunks.length > 1 ? " (Teil " + (i + 1) + ")" : ""}</a>`;
   });
   let n = 0;
-  return `<h2>Reihenfolge ab ${esc(startTxt)}</h2><p class="sub">Insgesamt etwa ${Math.round(total)} km Fahrstrecke, geschätzt. Pro Link höchstens 8 Stopps.</p>
-    <ol class="stops">${seq.map(x => `<li><span class="n">${++n}</span><span><b style="font-weight:600">${esc(x.f.name.split(" (")[0])}</b><br><small style="color:var(--muted)">${esc(x.f.ort)}${x.unknown ? " · Ort nicht erkannt, als Ingolstadt gerechnet" : ""}</small></span><span class="km">+${Math.round(x.d)} km</span></li>`).join("")}</ol>
-    <div class="row" style="margin-top:12px">${links.join("")}</div>`;
+  return `<h2>Beste Reihenfolge ab ${esc(startTxt)}</h2><p class="sub">${seq.length} Stopps, insgesamt etwa ${Math.round(plan.total)} km${round ? " mit Rückfahrt zum Start" : ""}, geschätzt.${saved >= 1 ? ` Das sind etwa ${Math.round(saved)} km weniger als in der Reihenfolge deiner Auswahl.` : ""} Betriebe im selben Ort liegen nacheinander. Die genaue Fahrstrecke berechnet Google Maps.</p>
+    <ol class="stops">${seq.map(x => `<li><span class="n">${++n}</span><span><b style="font-weight:600">${esc(x.f.name.split(" (")[0])}</b><br><small style="color:var(--muted)">${esc(x.f.ort)}${x.unknown ? " · Ort nicht erkannt, als Ingolstadt gerechnet" : ""}</small></span><span class="km">${x.d < 0.5 ? "gleicher Ort" : "+" + Math.round(x.d) + " km"}</span></li>`).join("")}${round ? `<li><span class="n">↩</span><span><b style="font-weight:600">Zurück zum Start</b><br><small style="color:var(--muted)">${esc(startAdr)}</small></span><span class="km">+${Math.round(plan.back)} km</span></li>` : ""}</ol>
+    <p class="sub" style="margin:10px 0 0">Pro Link höchstens 8 Stopps${chunks.length > 1 ? ", die Tour ist deshalb in " + chunks.length + " Teile geteilt. Öffne sie nacheinander." : "."}</p>
+    <div class="row" style="margin-top:10px">${links.join("")}</div>`;
 }
 function afterRoute() {
   const main = $("#main");
+  const refresh = () => { const sel = firms().filter(f => UI.routeSel[f.id] && st(f) < 5); $("#routeout").innerHTML = routeOut(sel); const c = $("#rcount"); if (c) c.textContent = sel.length + " gewählt"; };
   main.onchange = e => {
-    const el = e.target; if (!el.dataset.r) return;
+    const el = e.target;
+    if (el.dataset.p) { Store.set("einst", "profil", { [el.dataset.p]: el.value }); refresh(); return; }
+    if (el.id === "rround") { UI.routeRound = el.checked; refresh(); return; }
+    if (!el.dataset.r) return;
     UI.routeSel[el.dataset.r] = el.checked; if (!el.checked) delete UI.routeSel[el.dataset.r];
-    const sel = firms().filter(f => UI.routeSel[f.id] && st(f) < 5); $("#routeout").innerHTML = routeOut(sel);
-    const c = $("#main .row span"); if (c) c.textContent = sel.length + " gewählt";
+    refresh();
   };
   main.onclick = e => {
-    if (e.target.id === "rclear") { UI.routeSel = {}; render(); }
-    if (e.target.id === "rdue") { UI.routeSel = {}; dueItems(firms()).forEach(d => { UI.routeSel[d.f.id] = true; }); render(); if (!Object.keys(UI.routeSel).length) toast("Heute ist kein Besuch fällig."); }
-    if (e.target.id === "rbrief") { UI.routeSel = {}; firms().filter(f => st(f) === 1).forEach(f => { UI.routeSel[f.id] = true; }); render(); if (!Object.keys(UI.routeSel).length) toast("Noch keine Briefe als verschickt markiert."); }
+    const id = (e.target.closest("button") || e.target).id;
+    if (id === "rclear") { UI.routeSel = {}; render(); }
+    if (id === "rdue") { UI.routeSel = {}; dueItems(firms()).forEach(d => { UI.routeSel[d.f.id] = true; }); render(); if (!Object.keys(UI.routeSel).length) toast("Heute ist kein Besuch fällig."); }
+    if (id === "rbrief") { UI.routeSel = {}; firms().filter(f => st(f) === 1).forEach(f => { UI.routeSel[f.id] = true; }); render(); if (!Object.keys(UI.routeSel).length) toast("Noch keine Briefe als verschickt markiert."); }
+    if (id === "rm-adr") { UI.routeMode = "adresse"; render(); }
+    if (id === "rm-geo") {
+      if (!navigator.geolocation) { toast("Dieses Gerät kann den Standort nicht bestimmen."); return; }
+      toast("Standort wird bestimmt …");
+      navigator.geolocation.getCurrentPosition(
+        pos => { UI.geo = [pos.coords.latitude, pos.coords.longitude]; UI.routeMode = "standort"; render(); },
+        () => toast("Standort nicht verfügbar. Erlaube ihn in den iPhone-Einstellungen oder nutze die Startadresse."),
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
+    }
   };
 }
 
