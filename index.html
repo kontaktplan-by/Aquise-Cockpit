@@ -172,9 +172,29 @@ footer.foot { color: var(--muted); font-size: 12px; padding-top: 6px; }
   .due .acts { justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: no-preference) { .track .fill { transition: width .4s ease; } }
+/* PIN-Sperre */
+body.locked > header, body.locked > nav, body.locked > main, body.locked > .toast { display: none; }
+#lock { position: fixed; inset: 0; z-index: 100; background: var(--bg); color: var(--ink); display: flex; align-items: center; justify-content: center; padding: 24px; }
+#lock[hidden] { display: none; }
+#lock .box { width: 100%; max-width: 340px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px 20px; text-align: center; }
+#lock h2 { margin: 0 0 6px; font-size: 20px; }
+#lock p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+#lock input { width: 100%; box-sizing: border-box; font: 600 24px var(--font-num); letter-spacing: .4em; text-align: center; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
+#lock button.go { width: 100%; margin-top: 12px; padding: 13px; font: 600 16px var(--font-ui); border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); }
+#lock .err { color: var(--bad); min-height: 20px; margin: 10px 0 0; font-size: 14px; }
+#lock button.lnk { margin-top: 8px; background: none; border: 0; color: var(--muted); font: 13px var(--font-ui); text-decoration: underline; }
 </style>
 </head>
-<body>
+<body class="locked">
+
+<div id="lock"><div class="box">
+  <h2 id="lockT">Akquise-Cockpit</h2>
+  <p id="lockP"></p>
+  <input id="lockIn" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" aria-label="PIN">
+  <button class="go" id="lockGo" type="button">OK</button>
+  <div class="err" id="lockErr" role="alert"></div>
+  <button class="lnk" id="lockForgot" type="button" hidden>PIN vergessen</button>
+</div></div>
 
 <header class="top"><div class="wrap">
   <div class="brand"><h1>Akquise-Cockpit</h1><span>Gewerbe im Raum Ingolstadt, 30 km Umkreis</span></div>
@@ -773,8 +793,68 @@ function afterRoute() {
   };
 }
 
+/* ---------- PIN-Sperre ---------- */
+const Lock = (function () {
+  const KEY = "akq:pin", AUTO_MS = 120000;
+  const el = id => document.getElementById(id);
+  let mode = "enter", first = "", fails = 0, until = 0, hiddenAt = 0;
+  const hex = b => Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join("");
+  async function digest(pin, salt) {
+    const enc = new TextEncoder();
+    if (window.crypto && crypto.subtle) {
+      const k = await crypto.subtle.importKey("raw", enc.encode(pin), "PBKDF2", false, ["deriveBits"]);
+      return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(salt), iterations: 150000, hash: "SHA-256" }, k, 256));
+    }
+    return hash(salt + pin);
+  }
+  function read() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+  function say(t, p, err) { el("lockT").textContent = t; el("lockP").textContent = p; el("lockErr").textContent = err || ""; el("lockIn").value = ""; el("lockForgot").hidden = mode !== "enter"; }
+  function show() {
+    document.body.classList.add("locked"); el("lock").hidden = false;
+    if (read()) { mode = "enter"; say("Akquise-Cockpit", "PIN eingeben"); }
+    else { mode = "new"; say("PIN festlegen", "4 bis 8 Ziffern. Nur du kennst sie, sie wird nirgends gespeichert außer als Prüfwert auf diesem Gerät."); }
+    setTimeout(() => el("lockIn").focus(), 50);
+  }
+  function open() { document.body.classList.remove("locked"); el("lock").hidden = true; fails = 0; el("lockIn").value = ""; }
+  async function submit() {
+    const pin = el("lockIn").value.trim();
+    if (!/^\d{4,8}$/.test(pin)) { el("lockErr").textContent = "Bitte 4 bis 8 Ziffern."; return; }
+    if (mode === "new") { first = pin; mode = "confirm"; say("PIN bestätigen", "Gib die PIN noch einmal ein."); return; }
+    if (mode === "confirm") {
+      if (pin !== first) { mode = "new"; first = ""; say("PIN festlegen", "Die Eingaben waren verschieden. Bitte neu.", "Stimmte nicht überein."); return; }
+      const salt = hex(crypto.getRandomValues ? crypto.getRandomValues(new Uint8Array(16)) : new Uint8Array(16));
+      try { localStorage.setItem(KEY, JSON.stringify({ s: salt, h: await digest(pin, salt) })); } catch (e) { /* ohne Speicher: nur für diese Sitzung */ }
+      first = ""; open(); return;
+    }
+    const now = Date.now();
+    if (now < until) { el("lockErr").textContent = "Zu viele Versuche. Warte " + Math.ceil((until - now) / 1000) + " s."; return; }
+    const rec = read();
+    if (rec && (await digest(pin, rec.s)) === rec.h) { open(); return; }
+    fails++; el("lockIn").value = "";
+    if (fails >= 5) { until = Date.now() + 30000; fails = 0; el("lockErr").textContent = "5 Fehlversuche. 30 Sekunden Pause."; }
+    else el("lockErr").textContent = "Falsche PIN.";
+  }
+  function forgot() {
+    if (!confirm("PIN vergessen? Dann werden alle Daten dieser App auf diesem Gerät gelöscht und du legst eine neue PIN fest.")) return;
+    try { Object.keys(localStorage).filter(k => k.indexOf("akq:") === 0).forEach(k => localStorage.removeItem(k)); } catch (e) { /* egal */ }
+    location.reload();
+  }
+  function init() {
+    el("lockGo").onclick = submit;
+    el("lockIn").onkeydown = e => { if (e.key === "Enter") submit(); };
+    el("lockForgot").onclick = forgot;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > AUTO_MS && read() && el("lock").hidden) show();
+    });
+    show();
+  }
+  return { init };
+})();
+
 /* ---------- Start ---------- */
 (function boot() {
+  Lock.init();
   const h = (location.hash || "").replace("#", "");
   if (TABS.some(t => t[0] === h)) UI.tab = h;
   render();
