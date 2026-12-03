@@ -1,0 +1,128 @@
+{
+ "b1": {
+  "adr": "Maffeistr. 2, 85053 Ingolstadt",
+  "web": "https://deutscher-gebaeudetechnik.de/",
+  "tel": "0841 940351",
+  "gf": "",
+  "info": "Innungs-Handwerksbetrieb für Elektro, Heizung, Bad und Haustechnik.",
+  "ds": "2026-12-03",
+  "q": "deutscher-gebaeudetechnik.de"
+ },
+ "b2": {
+  "adr": "Roderstr. 25, 85055 Ingolstadt",
+  "web": "https://www.gebrueder-peters.de",
+  "tel": "0841 8818-0",
+  "gf": "",
+  "info": "1903 in Ingolstadt gegründet, firmiert seit 2023 als GEBRÜDER PETERS Gebäudetechnik SE.",
+  "ds": "2026-12-03",
+  "q": "gebrueder-peters.de"
+ },
+ "b3": {
+  "adr": "",
+  "web": "https://schanzer-hausmeisterservice.de",
+  "tel": "",
+  "gf": "Tobias Ernst (Inhaber)",
+  "info": "Hausmeisterservice für Ingolstadt und Umgebung.",
+  "ds": "2026-12-03",
+  "q": "schanzer-hausmeisterservice.de/impressum"
+ },
+ "b4": {
+  "adr": "Münchener Str. 149, 85051 Ingolstadt",
+  "web": "https://natugena.de",
+  "tel": "",
+  "gf": "",
+  "info": "Entwickelt Nahrungsergänzungsmittel.",
+  "ds": "2026-12-03",
+  "q": "natugena.de, sellwerk.de"
+ },
+ "b5": {
+  "adr": "Marie-Curie-Straße 12, 85055 Ingolstadt",
+  "web": "https://steuerkanzlei-speth.de/",
+  "tel": "0841 951889-0",
+  "gf": "Tobias Speth (Geschäftsführer)",
+  "info": "Inhabergeführte Kanzlei, firmiert als Speth Steuerberatungsgesellschaft mbH.",
+  "ds": "2026-12-03",
+  "q": "steuerkanzlei-speth.de/impressum"
+ },
+ "b6": {
+  "adr": "Fauststr. 49, 85051 Ingolstadt",
+  "web": "https://ingotax.de",
+  "tel": "0841 97360-0",
+  "gf": "Elisabeth Schükerk-Escheu (Geschäftsführung), Achim Schükerk (Geschäftsführung)",
+  "info": "Steuerberatungsgesellschaft mit Finanzbuchhaltung, Jahresabschlüssen und Existenzgründungsberatung.",
+  "ds": "2026-12-03",
+  "q": "ingotax.de/impressum"
+ },
+ "b7": {
+  "adr": "Erni-Singerl-Straße 1, 85053 Ingolstadt",
+  "web": "https://standort.germania-steuerberatung.de/ingolstadt/",
+  "tel": "0841 33285",
+  "gf": "",
+  "info": "Steuerberatung, Partner der ETL-Gruppe.",
+  "ds": "2026-12-03",
+  "q": "standort.germania-steuerberatung.de"
+ },
+ "b8": {
+  "adr": "Lentinger Str. 13, 85055 Ingolstadt",
+  "web": "https://kanzlei-kraus.de/",
+  "tel": "0841 955850",
+  "gf": "Michael Kraus (Geschäftsführer), Wolfgang Kraus (Geschäftsführer)",
+  "info": "Steuerberatung seit 1990.",
+  "ds": "2026-12-03",
+  "q": "kanzlei-kraus.de/impressum"
+ },
+ "b9": {
+  "adr": "Neuburger Str. 57, 85057 Ingolstadt",
+  "web": "https://www.freihof-partner.de",
+  "tel": "0841 49120",
+  "gf": "Michael Huber (Partner), Stephanie Neumayer (Partnerin), Robert Haller (Partner)",
+  "info": "Hauptsitz in Ingolstadt, weitere Standorte in Vohburg und Pfaffenhofen.",
+  "ds": "2026-12-03",
+  "q": "freihof-partner.de/impressum"
+ },
+ "b10": {
+  "adr": "Am Pulverl 5, 85051 Ingolstadt",
+  "web": "https://schweiger-steuerberatungsgesellschaft.de",
+  "tel": "0841 885479-0",
+  "gf": "Siegfried Schweiger (Geschäftsführer)",
+  "info": "Steuerberatungsgesellschaft in Ingolstadt.",
+  "ds": "2026-12-03",
+  "q": "schweiger-steuerberatungsgesellschaft.de/impressum"
+ },
+ "b15": {
+  "adr": "Untere Au 9, 85107 Baar-Ebenhausen",
+  "web": "https://dr-wack.com",
+  "tel": "08453 41995-100",
+  "gf": "Receb Dursun (Geschäftsführer), Ralph Hoeckle (Geschäftsführer), Dr. Harald Wack (Geschäftsführer)",
+  "info": "Chemieunternehmen, 1975 gegründet, Zestron-Sparte seit 1990.",
+  "ds": "2026-12-03",
+  "q": "dr-wack.com/en/impressum"
+ },
+ "b16": {
+  "adr": "Friedrichshofener Str. 16, 85049 Ingolstadt",
+  "web": "https://www.donat-it.de",
+  "tel": "0841 37081-0",
+  "gf": "Hans Donat (Geschäftsführung), Ediba Hastor (Geschäftsführung)",
+  "info": "IT-Dienstleister u. a. für Qualitäts- und Testmanagement und Softwareentwicklung, zweiter Standort in Garching.",
+  "ds": "2026-12-03",
+  "q": "donat-it.de/impressum"
+ },
+ "b17": {
+  "adr": "",
+  "web": "https://www.obtego.net/",
+  "tel": "0841 88679-77",
+  "gf": "Bahadir Balantekin (Geschäftsführer)",
+  "info": "Sicherheitsdienst, gibt eine Zertifizierung nach DIN 77200 an.",
+  "ds": "2026-12-03",
+  "q": "obtego.net/impressum"
+ },
+ "b18": {
+  "adr": "",
+  "web": "",
+  "tel": "",
+  "gf": "",
+  "info": "",
+  "ds": "2026-12-03",
+  "q": ""
+ }
+}
