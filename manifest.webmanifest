@@ -1,0 +1,16 @@
+{
+  "name": "Akquise-Cockpit",
+  "short_name": "Cockpit",
+  "description": "Betriebsliste, Briefe, Nachfassen, Wochenzahlen und Tourenplaner für die Gewerbe-Akquise",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f4f7",
+  "theme_color": "#0b5c8a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

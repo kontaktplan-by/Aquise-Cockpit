@@ -1,0 +1,67 @@
+AKQUISE-COCKPIT ALS WEBSEITE FÜR DAS IPHONE
+===========================================
+
+Was ist das?
+Das Cockpit als eigene kleine Webseite. Du lädst den Ordner einmal bei einem kostenlosen
+Hosting-Dienst hoch, öffnest die Adresse in Safari und legst die Seite auf den
+Home-Bildschirm. Sie startet dann mit eigenem Symbol, ohne Adressleiste, und läuft nach
+dem ersten Öffnen auch ohne Netz.
+
+
+SCHRITT 1: Hochladen (einmalig, etwa 10 Minuten)
+
+Variante A: Netlify
+1. Entpacke die ZIP-Datei auf deinem Computer. Du bekommst einen Ordner mit index.html.
+2. Öffne im Browser app.netlify.com/drop und melde dich bei Bedarf kostenlos an.
+3. Ziehe den ganzen Ordner (nicht die ZIP-Datei) auf das Feld "Drag and drop your site folder".
+4. Netlify zeigt dir eine Adresse wie https://irgendein-name.netlify.app. Diese Adresse ist deine App.
+5. Ohne Konto wird die Seite nach kurzer Zeit wieder gelöscht. Melde dich also an.
+
+Variante B: GitHub Pages
+1. Lege ein kostenloses Konto bei github.com an und erstelle ein neues, öffentliches Repository.
+2. Lade alle Dateien aus dem Ordner hoch (Add file, Upload files).
+3. Unter Settings, Pages stellst du "Deploy from a branch" und den Zweig "main" ein.
+4. Nach ein bis zwei Minuten steht die Adresse dort.
+
+Die genauen Menünamen der Dienste ändern sich gelegentlich. Wenn etwas anders aussieht,
+such nach "Drag and drop" bei Netlify bzw. "Pages" bei GitHub.
+
+
+SCHRITT 2: Auf dem iPhone installieren
+1. Öffne die Adresse in Safari (nicht in Chrome und nicht in einer anderen App).
+2. Tippe auf das Teilen-Symbol (Quadrat mit Pfeil nach oben).
+3. Wähle "Zum Home-Bildschirm" und tippe auf "Hinzufügen".
+4. Starte das Cockpit künftig über das neue Symbol.
+
+
+WICHTIG ZU DEINEN DATEN
+- Status, Notizen, Wochenzahlen und Briefe speichert die Seite nur auf deinem iPhone.
+  Sie werden nie hochgeladen und stehen nicht auf dem Server.
+- Sie gleichen sich NICHT mit dem Cockpit in Claude oder mit anderen Geräten ab.
+- Sichere sie ab und zu: Betriebe, Bereich "Datensicherung", "Sicherung speichern".
+  Speichere die Datei in "Dateien". Über "Sicherung laden" spielst du sie wieder ein.
+- Löschst du die Website-Daten in den Safari-Einstellungen oder die App vom Home-Bildschirm,
+  sind die Einträge weg. Ohne Sicherung lassen sie sich nicht wiederherstellen.
+
+WICHTIG ZUR ADRESSE
+- Die Seite ist für jeden erreichbar, der die Adresse kennt. Sie enthält die Betriebsliste
+  (öffentliche Firmennamen und Orte) und die Brieftexte, aber keine persönlichen Einträge.
+- Gib die Adresse nicht weiter und veröffentliche sie nicht. Die Seite meldet sich bei
+  Suchmaschinen mit "noindex" ab.
+- Die Brieftexte nennen die Debeka. Kläre mit deiner Bezirksdirektion, ob du solche Briefe
+  verwenden darfst.
+
+
+BETRIEBSLISTE AKTUALISIEREN
+Neue Betriebe fügst du in der Seite unter "Betriebe hinzufügen" ein. Soll die Ausgangsliste
+selbst geändert werden, ersetze die Datei daten.js und erhöhe in sw.js die Zahl bei
+VERSION (zum Beispiel cockpit-v2), danach den Ordner neu hochladen. Auf dem iPhone die
+Seite einmal komplett schließen und neu öffnen.
+
+
+DATEIEN
+index.html              die Seite
+daten.js                die Betriebsliste
+sw.js                   Offline-Speicher
+manifest.webmanifest    Name und Symbol der App
+icons/                  App-Symbole

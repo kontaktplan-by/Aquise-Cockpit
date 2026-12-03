@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Akquise-Cockpit</title>
+<meta name="description" content="Betriebsliste, Briefe, Nachfassen, Wochenzahlen und Tourenplaner für die Gewerbe-Akquise im Raum Ingolstadt">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b5c8a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cockpit">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+/* Layout: ein ruhiges Arbeitsfenster. Kopfzeile mit Kennzahlen, darunter fünf Reiter; Tabellen und Listen tragen die Arbeit. */
+:root {
+  --bg: #f1f4f7;
+  --surface: #ffffff;
+  --surface-2: #e8edf2;
+  --ink: #15212c;
+  --muted: #566879;
+  --line: #d5dde5;
+  --accent: #0b5c8a;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcebf5;
+  --good: #1d7a4e;
+  --good-soft: #dff1e7;
+  --warn: #9a6200;
+  --warn-soft: #fbefd2;
+  --bad: #b0342b;
+  --bad-soft: #f8e1de;
+  --info: #3d5fa8;
+  --info-soft: #e2e8f6;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, Roboto, sans-serif;
+  --font-num: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e151b; --surface: #16202a; --surface-2: #1e2b37; --ink: #e5ecf2; --muted: #8fa2b4; --line: #2a3a47;
+    --accent: #5cb3e4; --accent-ink: #0b1a24; --accent-soft: #17303f;
+    --good: #5fcb94; --good-soft: #153023; --warn: #e5b45a; --warn-soft: #3a2f14; --bad: #f08a80; --bad-soft: #3b1f1d;
+    --info: #8fa9e8; --info-soft: #1d2740;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e151b; --surface: #16202a; --surface-2: #1e2b37; --ink: #e5ecf2; --muted: #8fa2b4; --line: #2a3a47;
+  --accent: #5cb3e4; --accent-ink: #0b1a24; --accent-soft: #17303f;
+  --good: #5fcb94; --good-soft: #153023; --warn: #e5b45a; --warn-soft: #3a2f14; --bad: #f08a80; --bad-soft: #3b1f1d;
+  --info: #8fa9e8; --info-soft: #1d2740;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 14px; line-height: 1.5; padding-bottom: env(safe-area-inset-bottom, 0px); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+button, input, select, textarea { font: inherit; color: inherit; }
+input, select, textarea { font-size: 16px; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+a { color: var(--accent); }
+.wrap { max-width: 1200px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { background: var(--surface); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+header.top .wrap { padding-block: 18px 14px; display: grid; gap: 14px; }
+.brand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.brand h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.brand span { color: var(--muted); font-size: 13px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.stat { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; background: var(--bg); }
+.stat b { display: block; font-family: var(--font-num); font-size: 22px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stat small { color: var(--muted); font-size: 11.5px; letter-spacing: 0.02em; }
+.stat.alert { border-color: var(--warn); background: var(--warn-soft); }
+.stat.alert b { color: var(--warn); }
+nav.tabs { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
+nav.tabs .wrap { display: flex; gap: 2px; overflow-x: auto; }
+nav.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 14px 9px; cursor: pointer; color: var(--muted); font-weight: 600; white-space: nowrap; font-size: 14px; }
+nav.tabs button:hover { color: var(--ink); }
+nav.tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+nav.tabs .count { font-family: var(--font-num); font-size: 11.5px; background: var(--warn-soft); color: var(--warn); border-radius: 10px; padding: 1px 7px; margin-left: 6px; }
+main.wrap { padding-block: 20px 56px; display: grid; gap: 18px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+.card h2 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+.card .sub { color: var(--muted); font-size: 13px; margin: 0 0 12px; max-width: 70ch; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+label.f { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; min-width: 0; }
+input, select, textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; min-width: 0; }
+input[type=checkbox] { width: 16px; height: 16px; padding: 0; accent-color: var(--accent); }
+textarea { width: 100%; resize: vertical; line-height: 1.55; }
+.btn { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); border-radius: 6px; padding: 7px 14px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; font-size: 14px; }
+.btn:hover { filter: brightness(1.08); }
+.btn.ghost { background: transparent; color: var(--accent); }
+.btn.small { padding: 4px 10px; font-size: 12.5px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 3px 11px; cursor: pointer; font-size: 12.5px; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table.data { border-collapse: collapse; width: 100%; min-width: 920px; }
+table.data th { text-align: left; font-size: 11.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); background: var(--surface-2); padding: 8px 10px; position: sticky; top: 0; }
+table.data td { padding: 6px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+table.data tr:hover td { background: var(--bg); }
+table.data td.name { min-width: 230px; }
+table.data td.name b { font-weight: 600; }
+table.data td.name small { display: block; color: var(--muted); font-size: 12px; }
+table.data input, table.data select { width: 100%; padding: 5px 7px; font-size: 14px; }
+.pill { display: inline-block; border-radius: 10px; padding: 1px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pill.Klein { background: var(--good-soft); color: var(--good); }
+.pill.Mittel { background: var(--info-soft); color: var(--info); }
+.pill.Gr\00f6\00dfer { background: var(--surface-2); color: var(--ink); }
+.pill.ka { background: var(--surface-2); color: var(--muted); }
+select[data-s="1"] { background: var(--info-soft); border-color: var(--info); }
+select[data-s="2"] { background: var(--warn-soft); border-color: var(--warn); }
+select[data-s="3"] { background: var(--warn-soft); border-color: var(--warn); font-weight: 600; }
+select[data-s="4"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+select[data-s="5"] { background: var(--good-soft); border-color: var(--good); font-weight: 600; }
+select[data-s="6"] { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+.funnel { display: grid; gap: 6px; }
+.funnel .fr { display: grid; grid-template-columns: 140px 1fr 36px; gap: 10px; align-items: center; font-size: 13px; }
+.funnel .bar { height: 10px; background: var(--surface-2); border-radius: 5px; overflow: hidden; }
+.funnel .bar i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+.funnel .fr b { font-family: var(--font-num); font-weight: 500; text-align: right; }
+.two { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.list { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.list button { display: flex; width: 100%; gap: 8px; align-items: center; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 8px 10px; cursor: pointer; }
+.list button:hover { background: var(--bg); }
+.list button[aria-current="true"] { background: var(--accent-soft); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+.dot[data-s="1"] { background: var(--info); } .dot[data-s="2"], .dot[data-s="3"] { background: var(--warn); }
+.dot[data-s="4"] { background: var(--accent); } .dot[data-s="5"] { background: var(--good); } .dot[data-s="6"] { background: var(--bad); }
+.note { background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 6px 10px; font-size: 12.5px; }
+.ok { background: var(--good-soft); color: var(--good); border-radius: 6px; padding: 6px 10px; font-size: 12.5px; }
+.due { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; padding: 12px 14px; border-top: 1px solid var(--line); align-items: center; }
+.due:first-child { border-top: 0; }
+.due h3 { font-size: 14.5px; font-weight: 600; }
+.due p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+.due .acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.tag { font-family: var(--font-num); font-size: 12px; border-radius: 4px; padding: 1px 7px; }
+.tag.late { background: var(--bad-soft); color: var(--bad); }
+.tag.soon { background: var(--warn-soft); color: var(--warn); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpi { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.kpi small { color: var(--muted); font-size: 12px; display: block; }
+.kpi b { font-family: var(--font-num); font-weight: 500; font-size: 20px; font-variant-numeric: tabular-nums; }
+.track { position: relative; height: 16px; background: var(--surface-2); border-radius: 8px; margin: 26px 0 34px; }
+.track .fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 8px; }
+.track .mk { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--ink); }
+.track .mk span { position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 11.5px; white-space: nowrap; font-family: var(--font-num); }
+.track .mk.low span { top: auto; bottom: -22px; }
+svg.chart { width: 100%; height: auto; display: block; }
+svg.chart text { fill: var(--muted); font-family: var(--font-num); font-size: 11px; }
+.stops { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; }
+.stops li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); align-items: center; }
+.stops li:first-child { border-top: 0; }
+.stops .n { font-family: var(--font-num); background: var(--accent-soft); color: var(--accent); border-radius: 50%; width: 26px; height: 26px; display: grid; place-items: center; font-size: 12.5px; }
+.stops .km { font-family: var(--font-num); color: var(--muted); font-size: 12.5px; }
+.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.group h3 { font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.group label { display: flex; gap: 8px; align-items: center; padding: 3px 0; font-size: 13px; }
+details.card > summary { cursor: pointer; font-weight: 700; }
+details.card[open] > summary { margin-bottom: 10px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 8px; font-size: 13px; z-index: 40; max-width: calc(100% - 32px); }
+.toast[hidden] { display: none; }
+.empty { color: var(--muted); padding: 18px 14px; font-size: 13.5px; }
+footer.foot { color: var(--muted); font-size: 12px; padding-top: 6px; }
+@media (max-width: 760px) {
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .funnel .fr { grid-template-columns: 110px 1fr 32px; }
+  .due { grid-template-columns: minmax(0, 1fr); }
+  .due .acts { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: no-preference) { .track .fill { transition: width .4s ease; } }
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <div class="brand"><h1>Akquise-Cockpit</h1><span>Gewerbe im Raum Ingolstadt, 30 km Umkreis</span></div>
+  <div class="stats" id="stats"></div>
+</div></header>
+<nav class="tabs" aria-label="Bereiche"><div class="wrap" id="tabs" role="tablist"></div></nav>
+<main class="wrap" id="main"></main>
+<div class="toast" id="toast" hidden></div>
+
+<script src="daten.js"></script>
+<script>
+const STATUS = ["Offen", "Brief verschickt", "Besucht", "Termin vereinbart", "Angebot", "Abschluss", "Kein Interesse"];
+const TABS = [["betriebe", "Betriebe"], ["briefe", "Briefe"], ["nachfassen", "Nachfassen"], ["zahlen", "Zahlen"], ["route", "Route"]];
+const TOWNS = {
+  "ingolstadt": [48.7651, 11.4237, "Stadt Ingolstadt"], "gaimersheim": [48.8186, 11.3779, "Lkr. Eichstätt"],
+  "manching": [48.7126, 11.4958, "Lkr. Pfaffenhofen"], "kösching": [48.8083, 11.4903, "Lkr. Eichstätt"],
+  "stammham": [48.8402, 11.4558, "Lkr. Eichstätt"], "wettstetten": [48.7931, 11.3446, "Lkr. Eichstätt"],
+  "walting": [48.9236, 11.2831, "Lkr. Eichstätt"], "eichstätt": [48.8920, 11.1855, "Lkr. Eichstätt"],
+  "oberdolling": [48.8400, 11.5700, "Lkr. Eichstätt"], "schernfeld": [48.9094, 11.1428, "Lkr. Eichstätt"],
+  "reichertshofen": [48.6600, 11.4600, "Lkr. Pfaffenhofen"], "pfaffenhofen": [48.5316, 11.5128, "Lkr. Pfaffenhofen"],
+  "geisenfeld": [48.6806, 11.6103, "Lkr. Pfaffenhofen"], "hohenwart": [48.6200, 11.2600, "Lkr. Pfaffenhofen"],
+  "wolnzach": [48.6003, 11.6217, "Lkr. Pfaffenhofen"], "münchsmünster": [48.7392, 11.7367, "Lkr. Pfaffenhofen"],
+  "vohburg": [48.7686, 11.6144, "Lkr. Pfaffenhofen"], "neuburg": [48.7347, 11.1881, "Lkr. Neuburg-Schrobenhausen"],
+  "schrobenhausen": [48.5545, 11.2646, "Lkr. Neuburg-Schrobenhausen"],
+  "großmehring": [48.7167, 11.5167, "Lkr. Eichstätt"], "rohrbach": [48.6200, 11.5800, "Lkr. Pfaffenhofen"],
+  "karlskron": [48.6800, 11.5800, "Lkr. Pfaffenhofen"], "reichertshausen": [48.5200, 11.4800, "Lkr. Pfaffenhofen"]
+};
+const SEGS = ["Gewerbe", "Friseur", "Gastro", "Einzelunternehmer"];
+const AUF_DEFAULT = { "Gewerbe": "bAV, Gruppenunfall, Betriebshaftpflicht", "Friseur": "Berufsunfähigkeit, Betriebshaftpflicht, Inhaltsversicherung", "Gastro": "Inhaltsversicherung, Betriebsunterbrechung, Betriebshaftpflicht", "Einzelunternehmer": "Berufsunfähigkeit, Krankentagegeld, bAV" };
+const LKS = ["Stadt Ingolstadt", "Lkr. Eichstätt", "Lkr. Pfaffenhofen", "Lkr. Neuburg-Schrobenhausen"];
+
+/* ---------- Hilfsfunktionen ---------- */
+const $ = (s, r) => (r || document).querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const today = () => ymd(new Date());
+const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return ymd(d); };
+const diffDays = (a, b) => Math.round((new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) / 864e5);
+const fmtDate = s => s ? s.slice(8, 10) + "." + s.slice(5, 7) + "." : "";
+const eur = n => (Math.round(n) || 0).toLocaleString("de-DE") + " €";
+const num = v => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : 0; };
+const mondayOf = s => { const d = new Date(s + "T12:00:00"); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return ymd(d); };
+let toastTimer;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2600); }
+function sizeClass(ma) { if (ma == null || ma === "") return "k. A."; return ma < 50 ? "Klein" : ma <= 250 ? "Mittel" : "Größer"; }
+function townOf(ort) {
+  const base = String(ort || "").split("(")[0].split("/")[0].trim().toLowerCase();
+  const keys = Object.keys(TOWNS).sort((a, b) => b.length - a.length);
+  for (const k of keys) if (base.includes(k)) return k;
+  return null;
+}
+function km(a, b) {
+  const R = 6371, r = x => x * Math.PI / 180;
+  const dLat = r(b[0] - a[0]), dLon = r(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h)) * 1.25;
+}
+async function saveFile(filename, text, mime) {
+  try {
+    const dl = window.claude && window.claude.use ? await window.claude.use("downloads") : null;
+    if (dl) { await dl.save({ filename, data: text }); return; }
+  } catch (e) { if (e && e.code === "declined") return; }
+  const url = URL.createObjectURL(new Blob([text], { type: mime || "text/plain" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/* ---------- Speicher: auf diesem Gerät (localStorage) ---------- */
+const Store = {
+  mode: "local", db: null, data: { betriebe: {}, woche: {}, einst: {} }, timers: {}, chains: {}, onChange: () => {},
+  async init() {
+    for (const c of Object.keys(this.data)) {
+      try { const raw = localStorage.getItem("akq:" + c); if (raw) this.data[c] = JSON.parse(raw); } catch (e) { /* ohne Browserspeicher weiter */ }
+    }
+    this.onChange();
+  },
+  get(c, id) { return this.data[c][id] || {}; },
+  set(c, id, patch) {
+    const next = Object.assign({}, this.data[c][id] || {}, patch);
+    this.data[c][id] = next;
+    const key = c + "/" + id;
+    clearTimeout(this.timers[key]);
+    this.timers[key] = setTimeout(() => this.flush(c, id), 350);
+  },
+  flush(c, id) {
+    delete this.timers[c + "/" + id];
+    try { localStorage.setItem("akq:" + c, JSON.stringify(this.data[c])); } catch (e) { toast("Speichern auf diesem Gerät ist nicht möglich."); }
+  }
+};
+
+/* ---------- Betriebe zusammenführen ---------- */
+function firms() {
+  const list = COMPANIES.map(c => Object.assign({}, c, Store.get("betriebe", c.id)));
+  for (const [id, d] of Object.entries(Store.data.betriebe)) {
+    if (d && d.custom) list.push(Object.assign({ id }, d));
+  }
+  return list;
+}
+const st = f => (f.status == null ? 0 : f.status);
+const profil = () => Store.get("einst", "profil");
+
+/* ---------- Brieftext ---------- */
+const THEMES = [
+  ["krankenversicherung", "die Krankenversicherung für Inhaber und Mitarbeiter"], ["bav", "eine betriebliche Altersvorsorge für Ihre Mitarbeiter"],
+  ["gruppenunfall", "eine Gruppenunfallversicherung für Ihr Team"], ["produkthaftpflicht", "die Produkthaftpflicht"],
+  ["betriebshaftpflicht", "Ihre Betriebshaftpflicht"], ["berufshaftpflicht", "die Berufshaftpflicht"],
+  ["vermögensschaden", "die Vermögensschaden-Haftpflicht"], ["cyber", "den Schutz vor Cyberrisiken"], ["d&o", "die D&O-Absicherung"],
+  ["flotte", "die Absicherung Ihres Fuhrparks"], ["kfz", "die Absicherung Ihres Fuhrparks"], ["transport", "die Transportversicherung"],
+  ["betriebsunterbrechung", "die Absicherung bei Betriebsunterbrechung"], ["inhalts", "die Inhaltsversicherung"],
+  ["bauleistung", "die Bauleistungsversicherung"], ["nachfolge", "die Absicherung des Inhabers und die Nachfolge"],
+  ["inhaber", "die Absicherung des Inhabers"], ["kanzlei", "die Absicherung Ihrer Kanzlei"], ["berufsunfähigkeit", "die Absicherung Ihrer Arbeitskraft (Berufsunfähigkeit)"], ["krankentagegeld", "ein Krankentagegeld bei Ausfall"], ["rechtsschutz", "den Firmenrechtsschutz"],
+  ["gewerbe", "Ihre Gewerbeversicherung"]
+];
+function themesFor(auf) {
+  const out = [];
+  String(auf || "").replace(/;/g, ",").split(",").map(x => x.trim()).forEach(item => {
+    const low = item.toLowerCase();
+    if (!low || low.includes("empfehlungsgeber")) return;
+    for (const [k, p] of THEMES) if (low.includes(k)) { if (!out.includes(p)) out.push(p); break; }
+  });
+  const a = "die Absicherung des Inhabers und die Nachfolge", b = "die Absicherung des Inhabers";
+  if (out.includes(a) && out.includes(b)) out.splice(out.indexOf(b), 1);
+  return out.slice(0, 3);
+}
+const joinDe = a => a.length === 1 ? a[0] : a.slice(0, -1).join(", ") + " und " + a[a.length - 1];
+function sizePhrase(f) {
+  if (f.ma == null || f.ma === "") return null;
+  const t = String(f.txt || "").toLowerCase();
+  if (t.includes("größenklasse")) return "mit mehr als " + (f.ma - 1) + " Mitarbeitern";
+  if (t.includes("mehr als")) return "mit mehr als " + f.ma + " Mitarbeitern";
+  if (t.includes("über")) return "mit über " + f.ma + " Mitarbeitern";
+  return "mit rund " + f.ma + " Mitarbeitern";
+}
+function makeLetter(f) {
+  const name = String(f.name).split(" (")[0];
+  let ort = String(f.ort || "").split(" (")[0];
+  if (ort.startsWith("Raum ")) ort = "der Region Ingolstadt";
+  const th = themesFor(f.auf), sz = sizePhrase(f), br = String(f.br || "");
+  const seg = f.seg || "Gewerbe";
+  const steuer = br.includes("Steuerberatung");
+  let subj = "Absicherung für " + name + ": Vorschlag für ein kurzes Gespräch", p1, p2, p3;
+  const sign = "Mit freundlichen Grüßen\n\n[Vorname Nachname]\nVersicherungsfachmann\nDebeka, [Bezirksdirektion / Geschäftsstelle]\n[Telefon] · [E-Mail]";
+  const contact = "Wenn Sie lieber einen festen Termin vereinbaren möchten oder kein Interesse haben, genügt eine kurze Nachricht an [Telefon] oder [E-Mail].";
+  const topics = th.length ? "Dabei geht es meist um " + joinDe(th) + ". " : "";
+  if (seg === "Friseur") {
+    p1 = "ich betreue als Versicherungsfachmann der Debeka Selbstständige und kleine Betriebe in der Region Ingolstadt. In einem Friseursalon hängt viel an einer Person: Fällt die Inhaberin oder der Inhaber aus, steht der Betrieb still, während Miete und Gehälter weiterlaufen.";
+    p2 = topics + "Ich würde gern kurz mit Ihnen besprechen, was davon für " + name + " in " + ort + " wirklich nötig ist und was nicht.";
+    p3 = "Ein erstes Gespräch dauert etwa 20 Minuten und ist unverbindlich. Ich komme gern zu einer Zeit vorbei, in der bei Ihnen wenig los ist. " + contact;
+  } else if (seg === "Gastro") {
+    p1 = "ich betreue als Versicherungsfachmann der Debeka Selbstständige und kleine Betriebe in der Region Ingolstadt. In der Gastronomie reichen ein Wasserschaden, der Ausfall der Kühlung oder eine unfallbedingte Schließung, um einen Betrieb schnell in Schwierigkeiten zu bringen.";
+    p2 = topics + "Ich würde gern mit Ihnen besprechen, wie " + name + " in " + ort + " für solche Fälle aufgestellt ist und wo es Lücken geben könnte.";
+    p3 = "Ein erstes Gespräch dauert etwa 20 Minuten und ist unverbindlich. Ich richte mich nach Ihrem Betriebsablauf und komme gern zu einer ruhigen Zeit, zum Beispiel am Vormittag oder an einem Ruhetag. " + contact;
+  } else if (seg === "Einzelunternehmer") {
+    p1 = "ich betreue als Versicherungsfachmann der Debeka Selbstständige und kleine Betriebe in der Region Ingolstadt. Wer allein arbeitet, trägt das Risiko allein: Fällt die eigene Arbeitskraft aus, fällt auch das Einkommen weg, und eine Absicherung über einen Arbeitgeber gibt es nicht.";
+    p2 = topics + "Ich würde gern mit Ihnen besprechen, wie " + name + " in " + ort + " für den Ausfall und für das Alter abgesichert ist und ob sich etwas sinnvoll ergänzen lässt.";
+    p3 = "Ein erstes Gespräch dauert etwa 20 Minuten und ist unverbindlich. Ich richte mich nach Ihrem Terminkalender. " + contact;
+  } else if (steuer) {
+    subj = "Zusammenarbeit mit " + name + ": Absicherung für Kanzlei und Mandanten";
+    p1 = "als Steuerberatung begleiten Sie Unternehmer bei wirtschaftlichen Entscheidungen, und das Thema Absicherung gehört dort oft dazu. Ich betreue als Versicherungsfachmann der Debeka Betriebe in der Region Ingolstadt bei der Absicherung von Inhabern und Mitarbeitern.";
+    p2 = "Ich möchte mich Ihnen gern vorstellen und mit Ihnen klären, ob eine Zusammenarbeit sinnvoll ist: zum einen für Ihre eigene Kanzlei" + (th.length ? " (zum Beispiel " + joinDe(th) + ")" : "") + ", zum anderen als verlässlicher Ansprechpartner für Ihre Mandanten, wenn diese Fragen zur Absicherung haben. Eine Empfehlung erfolgt selbstverständlich nur, wenn Sie das möchten.";
+    p3 = "Ein erstes Gespräch dauert etwa 20 Minuten, ist unverbindlich und lässt sich nach Ihrem Betriebsablauf richten. Ich schaue in den kommenden Tagen kurz bei Ihnen in " + ort + " vorbei. " + contact;
+  } else {
+    p1 = "ich betreue als Versicherungsfachmann der Debeka Betriebe in der Region Ingolstadt bei der Absicherung von Inhabern und Mitarbeitern. " + name + " ist mir als Betrieb " + (sz ? sz + " " : "") + "in " + ort + " aufgefallen.";
+    p2 = th.length ? "Dabei geht es häufig um " + joinDe(th) + ". Ich würde gern mit Ihnen besprechen, ob das auch für " + name + " ein Thema ist."
+      : "Ich würde gern mit Ihnen besprechen, wie sich die Absicherung von Inhaber und Mitarbeitern bei " + name + " sinnvoll ergänzen lässt.";
+    p3 = "Ein erstes Gespräch dauert etwa 20 Minuten, ist unverbindlich und lässt sich nach Ihrem Betriebsablauf richten. Ich schaue in den kommenden Tagen kurz bei Ihnen in " + ort + " vorbei. " + contact;
+  }
+  return { subject: subj, body: "Sehr geehrte/r [Anrede Nachname],\n\n" + p1 + "\n\n" + p2 + "\n\n" + p3 + "\n\n" + sign };
+}
+function fillLetter(text, f) {
+  const p = profil();
+  let t = text;
+  const an = (f.anrede || "").trim();
+  if (an) {
+    const lead = /^herr\b/i.test(an) ? "Sehr geehrter " : /^frau\b/i.test(an) ? "Sehr geehrte " : "Sehr geehrte/r ";
+    t = t.replace("Sehr geehrte/r [Anrede Nachname]", lead + an);
+  }
+  const map = { "[Vorname Nachname]": p.name, "[Telefon]": p.telefon, "[E-Mail]": p.email, "[Bezirksdirektion / Geschäftsstelle]": p.stelle };
+  for (const [k, v] of Object.entries(map)) if (v && v.trim()) t = t.split(k).join(v.trim());
+  return t;
+}
+
+/* ---------- Zustand und Rahmen ---------- */
+const UI = { tab: "betriebe", seg: "", lk: "", size: "", status: "", q: "", letter: null, letterQ: "", routeSel: {}, week: mondayOf(today()), dirty: false };
+
+function renderChrome() {
+  const f = firms();
+  const contacted = f.filter(x => st(x) > 0 && st(x) < 6).length;
+  const termine = f.filter(x => st(x) >= 3 && st(x) <= 5).length;
+  const abschl = f.filter(x => st(x) === 5).length;
+  const faellig = dueItems(f).length;
+  $("#stats").innerHTML =
+    `<div class="stat"><b>${f.length}</b><small>Betriebe in der Liste</small></div>` +
+    `<div class="stat"><b>${contacted}</b><small>Kontaktiert</small></div>` +
+    `<div class="stat"><b>${termine}</b><small>Termin oder Angebot</small></div>` +
+    `<div class="stat"><b>${abschl}</b><small>Abschlüsse</small></div>` +
+    `<div class="stat${faellig ? " alert" : ""}"><b>${faellig}</b><small>Heute fällig</small></div>`;
+  $("#tabs").innerHTML = TABS.map(([k, n]) =>
+    `<button role="tab" data-tab="${k}" aria-selected="${UI.tab === k}">${n}${k === "nachfassen" && faellig ? `<span class="count">${faellig}</span>` : ""}</button>`).join("");
+}
+function go(tab) {
+  UI.tab = tab;
+  try { history.replaceState(null, "", "#" + tab); } catch (e) { location.hash = tab; }
+  render();
+  window.scrollTo({ top: 0 });
+}
+function render() {
+  UI.dirty = false;
+  renderChrome();
+  const fn = { betriebe: viewBetriebe, briefe: viewBriefe, nachfassen: viewNachfassen, zahlen: viewZahlen, route: viewRoute }[UI.tab] || viewBetriebe;
+  $("#main").innerHTML = fn() + `<footer class="foot">Alle Einträge liegen nur auf diesem Gerät. Eine Sicherungsdatei erstellst du unter „Betriebe“, im Bereich Datensicherung.</footer>`;
+  const after = { betriebe: afterBetriebe, briefe: afterBriefe, nachfassen: afterNachfassen, zahlen: afterZahlen, route: afterRoute }[UI.tab];
+  if (after) after();
+}
+Store.onChange = () => {
+  const a = document.activeElement;
+  if (a && a.closest && a.closest("#main") && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { UI.dirty = true; renderChrome(); return; }
+  render();
+};
+document.addEventListener("focusout", () => { setTimeout(() => { const a = document.activeElement; if (UI.dirty && !(a && a.closest && a.closest("#main") && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) render(); }, 60); });
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) go(b.dataset.tab); });
+
+/* ---------- Reiter 1: Betriebe ---------- */
+function viewBetriebe() {
+  const all = firms();
+  const rows = all.filter(f =>
+    (!UI.seg || (f.seg || "Gewerbe") === UI.seg) && (!UI.lk || f.lk === UI.lk) && (!UI.size || sizeClass(f.ma) === UI.size) && (UI.status === "" || st(f) === +UI.status) &&
+    (!UI.q || (f.name + " " + f.ort + " " + (f.br || "")).toLowerCase().includes(UI.q.toLowerCase())));
+  const counts = STATUS.map((_, i) => all.filter(f => st(f) === i).length);
+  const mx = Math.max(1, ...counts);
+  const chips = (key, vals) => vals.map(v => `<button class="chip" data-f="${key}" data-v="${esc(v)}" aria-pressed="${UI[key] === v}">${esc(v)}</button>`).join("");
+  return `
+  <section class="card"><h2>Stand der Akquise</h2><p class="sub">So viele Betriebe stehen in welchem Schritt. Die Bearbeitung unten ändert diese Zahlen sofort.</p>
+    <div class="funnel">${STATUS.map((s, i) => `<div class="fr"><span>${s}</span><div class="bar"><i style="width:${counts[i] / mx * 100}%"></i></div><b>${counts[i]}</b></div>`).join("")}</div></section>
+  <section class="card"><div class="row" style="align-items:center">
+      <label class="f" style="flex:1 1 220px">Suche<input id="q" type="search" value="${esc(UI.q)}" placeholder="Name, Ort oder Branche"></label>
+      <div class="chips" aria-label="Segment">${chips("seg", SEGS)}</div>
+      <div class="chips" aria-label="Landkreis">${chips("lk", LKS)}</div>
+      <div class="chips" aria-label="Größe">${chips("size", ["Klein", "Mittel", "k. A."])}</div>
+      <label class="f">Status<select id="fstatus"><option value="">Alle</option>${STATUS.map((s, i) => `<option value="${i}"${UI.status !== "" && +UI.status === i ? " selected" : ""}>${s}</option>`).join("")}</select></label>
+    </div></section>
+  <div class="scroll"><table class="data"><thead><tr><th>Unternehmen</th><th>Ort</th><th>Größe</th><th>Status</th><th>Ansprechpartner</th><th>Nächster Schritt</th><th>Notiz</th></tr></thead><tbody>
+  ${rows.length ? rows.map(f => `<tr data-id="${esc(f.id)}">
+    <td class="name"><b>${esc(f.name)}</b><small>${esc(f.seg && f.seg !== "Gewerbe" ? f.seg + " · " : "")}${esc(f.br || "")}${f.txt ? " · " + esc(f.txt) : ""}</small></td>
+    <td>${esc(f.ort)}<small style="display:block;color:var(--muted);font-size:12px">${esc(f.lk || "")}</small></td>
+    <td><span class="pill ${sizeClass(f.ma) === "k. A." ? "ka" : sizeClass(f.ma)}">${sizeClass(f.ma)}</span></td>
+    <td><select data-k="status" data-s="${st(f)}" aria-label="Status">${STATUS.map((s, i) => `<option value="${i}"${st(f) === i ? " selected" : ""}>${s}</option>`).join("")}</select></td>
+    <td><input data-k="kontakt" value="${esc(f.kontakt || "")}" placeholder="Name" aria-label="Ansprechpartner"></td>
+    <td><input type="date" data-k="next" value="${esc(f.next || "")}" aria-label="Nächster Schritt"></td>
+    <td><input data-k="notiz" value="${esc(f.notiz || "")}" placeholder="Notiz" aria-label="Notiz"></td></tr>`).join("")
+    : `<tr><td colspan="7" class="empty">Kein Betrieb passt zu diesen Filtern.</td></tr>`}
+  </tbody></table></div>
+  <details class="card"><summary>Einzelunternehmer finden</summary>
+    <p class="sub">Einzelunternehmer stehen oft nicht im Handelsregister. Dort sind nur eingetragene Firmen wie GmbH, KG oder e. K. verzeichnet, Kleingewerbe und freie Berufe meist nicht. Besser eignen sich öffentliche Branchenverzeichnisse und die Firmenwebsites mit Impressum. Aufnehmen solltest du nur Geschäftsdaten (Firmenname, Ort, Branche), keine privaten Angaben.</p>
+    <p class="sub" style="margin-bottom:6px">Typische Branchen: Kosmetik und Nagelstudios, Fahrschulen, Physio- und Heilpraxen, Fotografen, Handwerker im Ein-Mann-Betrieb, Berater und Trainer, Taxi- und Kurierfahrer, Reinigungsdienste.</p>
+    <p class="row" style="margin:0"><a class="btn ghost small" href="https://www.gelbeseiten.de" target="_blank" rel="noopener">Gelbe Seiten</a><a class="btn ghost small" href="https://www.dasoertliche.de" target="_blank" rel="noopener">Das Örtliche</a><a class="btn ghost small" href="https://www.handelsregister.de" target="_blank" rel="noopener">Handelsregister (nur eingetragene Firmen)</a></p></details>
+  <details class="card"><summary>Betriebe hinzufügen</summary>
+    <p class="sub">Eine Zeile pro Betrieb, Felder durch Semikolon getrennt: Name; Ort; Mitarbeiter (optional); Branche (optional); Segment (optional: Gewerbe, Friseur, Gastro oder Einzelunternehmer). Den Landkreis ordnet die Seite nach dem Ort zu. Die Ergebnisse der automatischen Recherche kannst du hier direkt einfügen.</p>
+    <textarea id="paste" rows="4" placeholder="Muster Elektro GmbH; Pfaffenhofen a. d. Ilm; 25; Elektroinstallation; Gewerbe"></textarea>
+    <p><button class="btn" id="addbtn">Betriebe übernehmen</button></p></details>
+  <details class="card"><summary>Datensicherung</summary>
+    <p class="sub">Deine Einträge liegen nur auf diesem Gerät. Speichere hin und wieder eine Sicherung, zum Beispiel in „Dateien“ auf dem iPhone. Über „Sicherung laden“ spielst du sie auf einem neuen Gerät oder nach einem Löschen wieder ein.</p>
+    <div class="row"><button class="btn" id="backupbtn">Sicherung speichern</button>
+      <label class="f">Sicherung laden<input type="file" id="restore" accept=".json,application/json"></label></div></details>`;
+}
+function afterBetriebe() {
+  const main = $("#main");
+  main.onclick = e => {
+    const c = e.target.closest("button.chip");
+    if (c) { const k = c.dataset.f; UI[k] = UI[k] === c.dataset.v ? "" : c.dataset.v; render(); return; }
+    if (e.target.id === "addbtn") addFromPaste();
+    if (e.target.id === "backupbtn") backupSave();
+  };
+  const q = $("#q");
+  if (q) q.oninput = () => { UI.q = q.value; const pos = q.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); };
+  const fs = $("#fstatus"); if (fs) fs.onchange = () => { UI.status = fs.value; render(); };
+  main.onchange = e => {
+    const el = e.target;
+    if (el.id === "restore") { backupLoad(el.files && el.files[0]); return; }
+    const tr = el.closest("tr[data-id]");
+    if (!tr || !el.dataset.k) return;
+    const id = tr.dataset.id, k = el.dataset.k;
+    if (k === "status") {
+      const v = +el.value, patch = { status: v };
+      el.dataset.s = v;
+      if (v === 1) patch.briefDatum = today();
+      Store.set("betriebe", id, patch);
+      renderChrome();
+    } else { Store.set("betriebe", id, { [k]: el.value }); renderChrome(); }
+  };
+}
+function addFromPaste() {
+  const lines = ($("#paste").value || "").split("\n").map(l => l.trim()).filter(Boolean);
+  let n = 0;
+  lines.forEach((l, i) => {
+    const p = l.split(";").map(x => x.trim());
+    if (!p[0]) return;
+    const town = townOf(p[1] || "");
+    const ma = p[2] && /^\d+$/.test(p[2]) ? +p[2] : null;
+    const id = "c" + Date.now().toString(36) + i;
+    Store.set("betriebe", id, { custom: true, name: p[0], ort: p[1] || "", lk: town ? TOWNS[town][2] : "", br: p[3] || "", ma, seg: SEGS.includes(p[4]) ? p[4] : "Gewerbe", txt: ma ? "ca. " + ma + " MA" : "", auf: AUF_DEFAULT[SEGS.includes(p[4]) ? p[4] : "Gewerbe"], status: 0 });
+    n++;
+  });
+  if (n) { toast(n + " Betriebe hinzugefügt."); render(); } else toast("Keine gültige Zeile gefunden.");
+}
+async function backupSave() {
+  const out = { app: "akquise-cockpit", version: 1, saved: new Date().toISOString(), data: Store.data };
+  await saveFile("Akquise-Cockpit-Sicherung-" + today() + ".json", JSON.stringify(out, null, 1), "application/json");
+}
+function backupLoad(file) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const o = JSON.parse(String(r.result));
+      if (!o || o.app !== "akquise-cockpit" || !o.data) throw new Error("falsche Datei");
+      let n = 0;
+      for (const c of Object.keys(Store.data)) {
+        const docs = o.data[c];
+        if (!docs || typeof docs !== "object") continue;
+        for (const [id, d] of Object.entries(docs)) { if (d && typeof d === "object") { Store.set(c, id, d); n++; } }
+      }
+      toast(n + " Einträge aus der Sicherung geladen.");
+      setTimeout(render, 500);
+    } catch (e) { toast("Diese Datei ist keine Sicherung des Cockpits."); }
+  };
+  r.readAsText(file);
+}
+
+/* ---------- Reiter 2: Briefe ---------- */
+function viewBriefe() {
+  const all = firms();
+  const p = profil();
+  if (!UI.letter || !all.find(f => f.id === UI.letter)) UI.letter = all.length ? all[0].id : null;
+  const q = UI.letterQ.toLowerCase();
+  const list = all.filter(f => !q || (f.name + " " + f.ort).toLowerCase().includes(q));
+  return `
+  <section class="card"><h2>Deine Angaben</h2><p class="sub">Diese Angaben setzt die Seite automatisch in alle Briefe ein. Die Startadresse nutzt der Routenplaner.</p>
+    <div class="row">
+      <label class="f">Vorname Nachname<input data-p="name" value="${esc(p.name || "")}"></label>
+      <label class="f">Telefon<input data-p="telefon" value="${esc(p.telefon || "")}"></label>
+      <label class="f">E-Mail<input data-p="email" value="${esc(p.email || "")}"></label>
+      <label class="f">Bezirksdirektion / Geschäftsstelle<input data-p="stelle" value="${esc(p.stelle || "")}"></label>
+      <label class="f">Startadresse für Touren<input data-p="start" value="${esc(p.start || "")}" placeholder="Ingolstadt"></label>
+    </div></section>
+  <div class="two">
+    <section class="card"><label class="f">Betrieb suchen<input id="lq" type="search" value="${esc(UI.letterQ)}" placeholder="Name oder Ort"></label>
+      <div class="list" style="margin-top:10px">${list.map(f => `<button data-pick="${esc(f.id)}"${f.id === UI.letter ? ' aria-current="true"' : ""}><span class="dot" data-s="${st(f)}"></span><span><b style="font-weight:600">${esc(f.name.split(" (")[0])}</b><br><small style="color:var(--muted)">${esc(f.ort)}</small></span></button>`).join("") || `<div class="empty">Kein Treffer.</div>`}</div>
+      <p style="margin:12px 0 0"><button class="btn ghost small" id="dlall">Alle Briefe als Textdatei laden</button></p></section>
+    <section class="card" id="letterbox">${letterBox()}</section>
+  </div>`;
+}
+function letterBox() {
+  const f = firms().find(x => x.id === UI.letter);
+  if (!f) return `<div class="empty">Noch kein Betrieb ausgewählt.</div>`;
+  const gen = makeLetter(f);
+  const subject = f.briefBetreff != null ? f.briefBetreff : gen.subject;
+  const body = f.briefText != null ? f.briefText : fillLetter(gen.body, f);
+  const open = (body.match(/\[[^\]]+\]/g) || []);
+  return `<h2>${esc(f.name.split(" (")[0])}</h2><p class="sub">${esc(f.ort)} · ${esc(f.lk || "")} · ${STATUS[st(f)]}</p>
+    <div class="row" style="margin-bottom:10px">
+      <label class="f" style="flex:1 1 200px">Anrede und Nachname (z. B. Frau Meier)<input id="anrede" value="${esc(f.anrede || "")}" placeholder="Frau Meier"></label>
+      <label class="f" style="flex:2 1 280px">Betreff<input id="betreff" value="${esc(subject)}"></label></div>
+    <textarea id="brieftext" rows="17" aria-label="Brieftext">${esc(body)}</textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="copy">Text kopieren</button>
+      <button class="btn ghost" id="sent">Als verschickt markieren</button>
+      <button class="btn ghost" id="reset">Entwurf zurücksetzen</button>
+    </div>
+    <p style="margin:10px 0 0">${open.length ? `<span class="note">Noch offen: ${esc([...new Set(open)].join(", "))}</span>` : `<span class="ok">Alle Platzhalter sind ausgefüllt.</span>`}</p>
+    <p class="sub" style="margin-top:10px">Den Brief per Post verschicken oder persönlich abgeben. Per E-Mail nur an Betriebe, die eingewilligt haben oder mit denen du schon Kontakt hattest.</p>`;
+}
+function afterBriefe() {
+  const main = $("#main");
+  main.oninput = e => {
+    const el = e.target;
+    if (el.dataset.p) { Store.set("einst", "profil", { [el.dataset.p]: el.value }); const lb = $("#letterbox"); const ta = $("#brieftext"); if (lb && ta && document.activeElement === el) { const f = firms().find(x => x.id === UI.letter); if (f && f.briefText == null) ta.value = fillLetter(makeLetter(f).body, f); } return; }
+    if (el.id === "lq") { UI.letterQ = el.value; const pos = el.selectionStart; render(); const n = $("#lq"); n.focus(); n.setSelectionRange(pos, pos); return; }
+    if (el.id === "brieftext") Store.set("betriebe", UI.letter, { briefText: el.value });
+    if (el.id === "betreff") Store.set("betriebe", UI.letter, { briefBetreff: el.value });
+  };
+  main.onchange = e => {
+    const el = e.target;
+    if (el.id === "anrede") { Store.set("betriebe", UI.letter, { anrede: el.value }); $("#letterbox").innerHTML = letterBox(); }
+  };
+  main.onclick = async e => {
+    const pick = e.target.closest("[data-pick]");
+    if (pick) { UI.letter = pick.dataset.pick; render(); return; }
+    const f = firms().find(x => x.id === UI.letter);
+    if (e.target.id === "copy" && f) {
+      const text = "Betreff: " + $("#betreff").value + "\n\n" + $("#brieftext").value;
+      try { await navigator.clipboard.writeText(text); toast("Brief kopiert."); } catch (err) { const ta = $("#brieftext"); ta.focus(); ta.select(); toast("Text markiert. Zum Kopieren lange tippen und „Kopieren“ wählen."); }
+    }
+    if (e.target.id === "sent" && f) { Store.set("betriebe", f.id, { status: Math.max(1, st(f)), briefDatum: today() }); toast("Als verschickt markiert."); render(); }
+    if (e.target.id === "reset" && f) { Store.set("betriebe", f.id, { briefText: null, briefBetreff: null }); render(); }
+    if (e.target.id === "dlall") downloadAll();
+  };
+}
+async function downloadAll() {
+  const parts = firms().filter(f => st(f) < 6).map(f => { const g = makeLetter(f); return "=== " + f.name + " (" + f.ort + ") ===\nBetreff: " + (f.briefBetreff != null ? f.briefBetreff : g.subject) + "\n\n" + (f.briefText != null ? f.briefText : fillLetter(g.body, f)) + "\n"; });
+  await saveFile("Briefe_Gewerbe_Ingolstadt.txt", parts.join("\n\n"), "text/plain");
+}
+
+/* ---------- Reiter 3: Nachfassen ---------- */
+function dueItems(f) {
+  const t = today(), out = [];
+  f.forEach(x => {
+    if (st(x) === 6 || st(x) === 5) return;
+    if (x.next && x.next <= addDays(t, 0)) out.push({ f: x, kind: "next", date: x.next, late: diffDays(t, x.next) });
+    else if (st(x) === 1 && !x.next && x.briefDatum && diffDays(t, x.briefDatum) >= 5) out.push({ f: x, kind: "brief", date: x.briefDatum, late: diffDays(t, x.briefDatum) - 5 });
+  });
+  return out.sort((a, b) => b.late - a.late);
+}
+function viewNachfassen() {
+  const all = firms(), t = today();
+  const due = dueItems(all);
+  const soon = all.filter(x => x.next && x.next > t && x.next <= addDays(t, 7) && st(x) < 5).sort((a, b) => a.next.localeCompare(b.next));
+  const item = (x, tag) => `<div class="due" data-id="${esc(x.f ? x.f.id : x.id)}"><div><h3>${esc((x.f || x).name.split(" (")[0])} ${tag}</h3>
+      <p>${esc((x.f || x).ort)} · ${STATUS[st(x.f || x)]}${(x.f || x).kontakt ? " · " + esc((x.f || x).kontakt) : ""}${(x.f || x).notiz ? " · " + esc((x.f || x).notiz) : ""}</p></div>
+      <div class="acts"><button class="btn small" data-act="done">Erledigt</button><button class="btn ghost small" data-act="d3">+3 Tage</button><button class="btn ghost small" data-act="d7">+1 Woche</button><button class="btn ghost small" data-act="nein">Kein Interesse</button></div></div>`;
+  return `
+  <section class="card"><h2>Heute fällig</h2><p class="sub">Betriebe mit erreichtem Folgetermin und Briefe, die seit mindestens 5 Tagen ohne Rückmeldung sind.</p>
+    <div style="border:1px solid var(--line);border-radius:6px">${due.length ? due.map(d => item(d, d.kind === "next" ? `<span class="tag ${d.late > 0 ? "late" : "soon"}">${d.late > 0 ? d.late + " Tage überfällig" : "heute"}</span>` : `<span class="tag soon">Brief vor ${d.late + 5} Tagen</span>`)).join("") : `<div class="empty">Nichts fällig. Trag beim Betrieb einen „Nächsten Schritt“ ein oder markiere Briefe als verschickt, dann erscheinen sie hier.</div>`}</div></section>
+  <section class="card"><h2>In den nächsten 7 Tagen</h2><p class="sub">Geplante Folgetermine, nach Datum sortiert.</p>
+    <div style="border:1px solid var(--line);border-radius:6px">${soon.length ? soon.map(x => item({ f: x }, `<span class="tag soon">${fmtDate(x.next)}</span>`)).join("") : `<div class="empty">Keine Termine in den nächsten 7 Tagen geplant.</div>`}</div></section>`;
+}
+function afterNachfassen() {
+  $("#main").onclick = e => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const id = b.closest(".due").dataset.id, f = firms().find(x => x.id === id), t = today();
+    if (b.dataset.act === "done") Store.set("betriebe", id, { next: "", status: st(f) <= 1 ? 2 : st(f) });
+    if (b.dataset.act === "d3") Store.set("betriebe", id, { next: addDays(t, 3) });
+    if (b.dataset.act === "d7") Store.set("betriebe", id, { next: addDays(t, 7) });
+    if (b.dataset.act === "nein") Store.set("betriebe", id, { status: 6, next: "" });
+    render();
+  };
+}
+
+/* ---------- Reiter 4: Zahlen ---------- */
+const BASE = { fixum: 2500, ziel: 10000, etappe: 6500 };
+function viewZahlen() {
+  const e = Object.assign({}, BASE, Store.get("einst", "ziele"));
+  const fixum = num(e.fixum), ziel = num(e.ziel), etappe = num(e.etappe);
+  const w = Store.get("woche", UI.week);
+  const mon = UI.week.slice(0, 7);
+  const weeks = Object.entries(Store.data.woche).filter(([k]) => k.slice(0, 7) === mon);
+  const sum = key => weeks.reduce((a, [, v]) => a + num(v[key]), 0);
+  const prov = sum("provision"), term = sum("termine"), abs = sum("abschluesse");
+  const brutto = fixum + prov;
+  const quote = term ? abs / term * 100 : 0;
+  const avg = abs ? prov / abs : 0;
+  const rest = Math.max(0, ziel - brutto);
+  const nBreak = avg ? Math.ceil(rest / avg) : null;
+  const wk = (ziel - fixum) / 4.33, wkE = (etappe - fixum) / 4.33;
+  const monthName = new Date(UI.week + "T12:00:00").toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+  const weekLabel = fmtDate(UI.week) + " bis " + fmtDate(addDays(UI.week, 6)) + addDays(UI.week, 6).slice(0, 4);
+  const pct = x => Math.max(0, Math.min(100, x / ziel * 100));
+  return `
+  <section class="card"><h2>Wochenzahlen eintragen</h2><p class="sub">Trag jede Woche Termine, Abschlüsse und die ausgezahlte oder sichere Provision ein. Die Seite rechnet daraus den Monat und den Abstand zu deinem Ziel.</p>
+    <div class="row" style="margin-bottom:12px"><button class="btn ghost small" data-wk="-7">Vorige Woche</button><b style="padding:6px 4px">Woche ${esc(weekLabel)}</b><button class="btn ghost small" data-wk="7">Nächste Woche</button><button class="btn ghost small" data-wk="0">Diese Woche</button></div>
+    <div class="row"><label class="f">Termine<input type="number" min="0" data-w="termine" value="${esc(w.termine == null ? "" : w.termine)}"></label>
+      <label class="f">Abschlüsse<input type="number" min="0" data-w="abschluesse" value="${esc(w.abschluesse == null ? "" : w.abschluesse)}"></label>
+      <label class="f">Provision in €<input type="number" min="0" data-w="provision" value="${esc(w.provision == null ? "" : w.provision)}"></label></div></section>
+  <section class="card"><h2>${esc(monthName)}</h2><p class="sub">Dem Monat zugerechnet werden die Wochen, die in diesem Monat beginnen.</p>
+    <div class="kpis"><div class="kpi"><small>Brutto gesamt (Fixum + Provision)</small><b>${eur(brutto)}</b></div><div class="kpi"><small>Provision im Monat</small><b>${eur(prov)}</b></div>
+      <div class="kpi"><small>Termine / Abschlüsse</small><b>${term} / ${abs}</b></div><div class="kpi"><small>Abschlussquote</small><b>${term ? quote.toFixed(0) + " %" : "–"}</b></div>
+      <div class="kpi"><small>Ø Provision je Abschluss</small><b>${abs ? eur(avg) : "–"}</b></div>
+      <div class="kpi"><small>Noch bis zum Ziel</small><b>${eur(rest)}</b></div></div>
+    <div class="track" aria-label="Fortschritt zum Ziel"><div class="fill" style="width:${pct(brutto)}%"></div>
+      <div class="mk low" style="left:${pct(etappe)}%"><span>Etappe ${eur(etappe)}</span></div><div class="mk" style="left:100%;margin-left:-2px"><span style="transform:translateX(-100%)">Ziel ${eur(ziel)}</span></div></div>
+    <p class="sub" style="margin:0">${nBreak != null ? `Mit deinem aktuellen Durchschnitt von ${eur(avg)} je Abschluss fehlen noch etwa ${nBreak} Abschlüsse in diesem Monat.` : "Sobald du Abschlüsse einträgst, rechnet die Seite aus, wie viele noch fehlen."}</p></section>
+  <section class="card"><h2>Provision pro Woche</h2><p class="sub">Die Linien zeigen, wie viel Provision pro Woche für die Etappe und für das Ziel nötig ist (bei 4,33 Wochen pro Monat).</p>${chartWeeks(wk, wkE)}</section>
+  <section class="card"><h2>Ausgangslage und Ziele</h2><p class="sub">Ausgangslage im Oktober 2026: etwa 10 Termine pro Woche, 10 Abschlüsse pro Monat, rund 2.000 € Provision, zusammen 4.500 € brutto. Das Fixum von 2.500 € brutto ist aus 1.700 € netto geschätzt. Passe es an, sobald du den genauen Wert hast.</p>
+    <div class="row"><label class="f">Fixum brutto pro Monat<input type="number" data-e="fixum" value="${esc(fixum)}"></label><label class="f">Etappenziel brutto<input type="number" data-e="etappe" value="${esc(etappe)}"></label><label class="f">Ziel brutto<input type="number" data-e="ziel" value="${esc(ziel)}"></label></div></section>`;
+}
+function chartWeeks(wk, wkE) {
+  const keys = []; for (let i = 7; i >= 0; i--) keys.push(addDays(mondayOf(today()), -7 * i));
+  const vals = keys.map(k => num(Store.get("woche", k).provision));
+  const any = vals.some(v => v > 0);
+  const W = 640, H = 230, L = 48, R = 12, T = 14, B = 34;
+  const mx = Math.max(wk, wkE, ...vals) * 1.15 || 1;
+  const y = v => T + (H - T - B) * (1 - v / mx);
+  const bw = (W - L - R) / keys.length;
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => f * mx);
+  let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Provision der letzten acht Wochen im Vergleich zum Bedarf">`;
+  ticks.forEach(v => { s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`; });
+  keys.forEach((k, i) => {
+    const x = L + i * bw + bw * 0.2, h = (H - T - B) * vals[i] / mx;
+    s += `<rect x="${x}" y="${y(vals[i])}" width="${bw * 0.6}" height="${Math.max(0, h)}" rx="3" fill="var(--accent)"/>`;
+    if (vals[i] > 0) s += `<text x="${x + bw * 0.3}" y="${y(vals[i]) - 4}" text-anchor="middle">${Math.round(vals[i])}</text>`;
+    s += `<text x="${x + bw * 0.3}" y="${H - 14}" text-anchor="middle">${fmtDate(k)}</text>`;
+  });
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(wk)}" y2="${y(wk)}" stroke="var(--good)" stroke-width="2" stroke-dasharray="6 4"/><text x="${W - R}" y="${y(wk) - 5}" text-anchor="end" style="fill:var(--good)">Ziel ${Math.round(wk)} € pro Woche</text>`;
+  s += `<line x1="${L}" x2="${W - R}" y1="${y(wkE)}" y2="${y(wkE)}" stroke="var(--warn)" stroke-width="2" stroke-dasharray="2 4"/><text x="${W - R}" y="${y(wkE) + 14}" text-anchor="end" style="fill:var(--warn)">Etappe ${Math.round(wkE)} €</text>`;
+  s += `</svg>`;
+  return any ? s : s + `<p class="sub" style="margin:8px 0 0">Noch keine Wochen eingetragen. Trag oben deine erste Woche ein, dann erscheinen die Balken.</p>`;
+}
+function afterZahlen() {
+  const main = $("#main");
+  main.onclick = e => {
+    const b = e.target.closest("button[data-wk]"); if (!b) return;
+    UI.week = b.dataset.wk === "0" ? mondayOf(today()) : addDays(UI.week, +b.dataset.wk); render();
+  };
+  main.onchange = e => {
+    const el = e.target;
+    if (el.dataset.w) { Store.set("woche", UI.week, { [el.dataset.w]: el.value === "" ? null : num(el.value) }); render(); }
+    if (el.dataset.e) { Store.set("einst", "ziele", { [el.dataset.e]: num(el.value) }); render(); }
+  };
+}
+
+/* ---------- Reiter 5: Route ---------- */
+function viewRoute() {
+  const all = firms().filter(f => st(f) < 5);
+  const groups = {};
+  all.forEach(f => { const k = (String(f.ort).split("(")[0].split("/")[0].trim()) || "Ohne Ort"; (groups[k] = groups[k] || []).push(f); });
+  const order = Object.keys(groups).sort((a, b) => groups[b].length - groups[a].length || a.localeCompare(b));
+  const sel = all.filter(f => UI.routeSel[f.id]);
+  return `
+  <section class="card"><h2>Besuchstour planen</h2><p class="sub">Wähle die Betriebe für einen Tag. Die Seite ordnet sie in eine sinnvolle Reihenfolge ab deiner Startadresse und erzeugt Links für Google Maps. Die Entfernungen sind grobe Schätzungen, die genaue Fahrstrecke berechnet Google Maps.</p>
+    <div class="row" style="margin-bottom:12px"><button class="btn small" id="rdue">Fällige Besuche wählen</button><button class="btn ghost small" id="rbrief">Alle verschickten Briefe wählen</button><button class="btn ghost small" id="rclear">Auswahl leeren</button><span style="color:var(--muted);align-self:center">${sel.length} gewählt</span></div>
+    <div class="groups">${order.map(k => `<div class="group"><h3>${esc(k)}</h3>${groups[k].map(f => `<label><input type="checkbox" data-r="${esc(f.id)}"${UI.routeSel[f.id] ? " checked" : ""}><span>${esc(f.name.split(" (")[0])}</span></label>`).join("")}</div>`).join("")}</div></section>
+  <section class="card" id="routeout">${routeOut(sel)}</section>`;
+}
+function routeOut(sel) {
+  if (!sel.length) return `<h2>Reihenfolge</h2><div class="empty">Wähle oben Betriebe aus, dann erscheint hier die Tour.</div>`;
+  const p = profil(), startTxt = (p.start && p.start.trim()) || "Ingolstadt";
+  const startKey = townOf(startTxt) || "ingolstadt";
+  let cur = TOWNS[startKey].slice(0, 2);
+  const left = sel.map(f => { const k = townOf(f.ort); return { f, c: (k ? TOWNS[k] : TOWNS.ingolstadt).slice(0, 2), unknown: !k }; });
+  const seq = []; let total = 0;
+  while (left.length) {
+    let bi = 0, bd = Infinity;
+    left.forEach((x, i) => { const d = km(cur, x.c); if (d < bd) { bd = d; bi = i; } });
+    const x = left.splice(bi, 1)[0]; x.d = bd; total += bd; cur = x.c; seq.push(x);
+  }
+  const chunks = []; for (let i = 0; i < seq.length; i += 8) chunks.push(seq.slice(i, i + 8));
+  let origin = startTxt;
+  const links = chunks.map((ch, i) => {
+    const stops = ch.map(x => x.f.name.split(" (")[0] + ", " + String(x.f.ort).split("(")[0].trim());
+    const dest = stops[stops.length - 1], via = stops.slice(0, -1);
+    const url = "https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=" + encodeURIComponent(origin) + "&destination=" + encodeURIComponent(dest) + (via.length ? "&waypoints=" + encodeURIComponent(via.join("|")) : "");
+    origin = dest;
+    return `<a class="btn small" href="${url}" target="_blank" rel="noopener">Google Maps öffnen${chunks.length > 1 ? " (Teil " + (i + 1) + ")" : ""}</a>`;
+  });
+  let n = 0;
+  return `<h2>Reihenfolge ab ${esc(startTxt)}</h2><p class="sub">Insgesamt etwa ${Math.round(total)} km Fahrstrecke, geschätzt. Pro Link höchstens 8 Stopps.</p>
+    <ol class="stops">${seq.map(x => `<li><span class="n">${++n}</span><span><b style="font-weight:600">${esc(x.f.name.split(" (")[0])}</b><br><small style="color:var(--muted)">${esc(x.f.ort)}${x.unknown ? " · Ort nicht erkannt, als Ingolstadt gerechnet" : ""}</small></span><span class="km">+${Math.round(x.d)} km</span></li>`).join("")}</ol>
+    <div class="row" style="margin-top:12px">${links.join("")}</div>`;
+}
+function afterRoute() {
+  const main = $("#main");
+  main.onchange = e => {
+    const el = e.target; if (!el.dataset.r) return;
+    UI.routeSel[el.dataset.r] = el.checked; if (!el.checked) delete UI.routeSel[el.dataset.r];
+    const sel = firms().filter(f => UI.routeSel[f.id] && st(f) < 5); $("#routeout").innerHTML = routeOut(sel);
+    const c = $("#main .row span"); if (c) c.textContent = sel.length + " gewählt";
+  };
+  main.onclick = e => {
+    if (e.target.id === "rclear") { UI.routeSel = {}; render(); }
+    if (e.target.id === "rdue") { UI.routeSel = {}; dueItems(firms()).forEach(d => { UI.routeSel[d.f.id] = true; }); render(); if (!Object.keys(UI.routeSel).length) toast("Heute ist kein Besuch fällig."); }
+    if (e.target.id === "rbrief") { UI.routeSel = {}; firms().filter(f => st(f) === 1).forEach(f => { UI.routeSel[f.id] = true; }); render(); if (!Object.keys(UI.routeSel).length) toast("Noch keine Briefe als verschickt markiert."); }
+  };
+}
+
+/* ---------- Start ---------- */
+(function boot() {
+  const h = (location.hash || "").replace("#", "");
+  if (TABS.some(t => t[0] === h)) UI.tab = h;
+  render();
+  Store.init();
+  window.addEventListener("hashchange", () => { const x = (location.hash || "").replace("#", ""); if (TABS.some(t => t[0] === x) && x !== UI.tab) { UI.tab = x; render(); } });
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* ohne Offline-Speicher weiter */ });
+  }
+})();
+</script>
+</body>
+</html>
